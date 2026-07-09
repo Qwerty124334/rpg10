@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPG на чистых шансах — Supabase REST</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Inter',system-ui,sans-serif;background:#0a0a14;color:#e0e0e0;overflow-x:hidden;min-height:100vh}
+button{cursor:pointer;border:none;font-family:inherit;transition:all .2s}
+button:active{transform:scale(.97)}
+.app-container{max-width:1200px;margin:0 auto;padding:16px}
+:fullscreen .app-container{max-width:100%;padding:24px}
+:fullscreen body{background:#0a0a14}
+.login-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:24px}
+.login-title{font-size:2.2rem;font-weight:700;color:#c9a227;text-shadow:0 0 20px rgba(201,162,39,.4);text-align:center}
+.account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;width:100%;max-width:800px}
+.account-card{background:linear-gradient(145deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:16px;padding:20px;cursor:pointer;position:relative;transition:all .3s}
+.account-card:hover{border-color:#c9a227;transform:translateY(-2px)}
+.account-card.selected{border-color:#c9a227;box-shadow:0 0 20px rgba(201,162,39,.2)}
+.account-card h3{color:#c9a227;margin-bottom:8px}
+.account-card p{font-size:.85rem;color:#888}
+.account-card .delete-btn{position:absolute;top:8px;right:8px;background:#8b0000;color:white;border-radius:6px;padding:4px 10px;font-size:.75rem}
+.create-btn{background:linear-gradient(135deg,#c9a227,#a08020);color:#0a0a14;padding:14px 32px;border-radius:12px;font-weight:700;font-size:1rem}
+.create-btn:disabled{opacity:.5;cursor:not-allowed}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}
+.modal-content{background:linear-gradient(145deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:20px;padding:28px;max-width:600px;width:100%;max-height:90vh;overflow-y:auto}
+.modal-content.wide{max-width:900px}
+.modal-content h2{color:#c9a227;margin-bottom:16px}
+.input-field{width:100%;padding:12px 16px;background:#0a0a14;border:2px solid #2a2a4a;border-radius:10px;color:#e0e0e0;font-size:1rem;margin-bottom:12px}
+.input-field:focus{outline:none;border-color:#c9a227}
+.class-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:16px}
+.class-card{background:#141428;border:2px solid #2a2a4a;border-radius:12px;padding:16px;cursor:pointer;text-align:center}
+.class-card:hover{border-color:#4a90d9}
+.class-card.selected{border-color:#4a90d9;background:#1a1a3e}
+.class-card h4{color:#4a90d9;margin-bottom:6px}
+.class-card p{font-size:.8rem;color:#aaa}
+.class-card .procon{font-size:.75rem;margin-top:4px}
+.class-card .procon .plus{color:#2d8a4e}
+.class-card .procon .minus{color:#8b0000}
+.game-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(90deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:12px;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+.game-header .info-group{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.game-header .stat{font-size:.9rem}
+.game-header .stat span{color:#c9a227;font-weight:700}
+.menu-btn{background:#2a2a4a;color:#e0e0e0;padding:8px 16px;border-radius:8px;font-size:.85rem}
+.menu-btn:hover{background:#3a3a6a}
+.menu-btn.danger{background:#8b0000}
+.menu-btn.success{background:#2d8a4e}
+.location-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:768px){.location-grid{grid-template-columns:repeat(2,1fr)}}
+.location-card{background:linear-gradient(145deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:12px;padding:14px;cursor:pointer;position:relative}
+.location-card:hover:not(.locked){border-color:#4a90d9}
+.location-card.selected{border-color:#4a90d9;box-shadow:0 0 15px rgba(74,144,217,.3)}
+.location-card.locked{opacity:.5;cursor:not-allowed}
+.location-card.locked::after{content:"🔒";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:2rem}
+.location-card h4{color:#4a90d9;font-size:.95rem;margin-bottom:4px}
+.location-card p{font-size:.8rem;color:#888}
+.location-card .loc-lvl{color:#c9a227;font-weight:700}
+.battle-screen{background:linear-gradient(145deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:16px;padding:20px;margin-bottom:16px}
+.battle-arena{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+.battle-side{flex:1;min-width:200px}
+.battle-vs{font-size:2rem;color:#8b0000;font-weight:700;align-self:center}
+.entity-card{background:#0a0a14;border:2px solid #2a2a4a;border-radius:12px;padding:14px;margin-bottom:10px}
+.entity-card.active{border-color:#c9a227;box-shadow:0 0 15px rgba(201,162,39,.3)}
+.entity-card h4{margin-bottom:8px;font-size:1rem}
+.hp-bar-bg{background:#1a1a2e;border-radius:6px;height:20px;overflow:hidden;margin-bottom:6px}
+.hp-bar-fill{height:100%;background:linear-gradient(90deg,#8b0000,#c9a227);border-radius:6px;transition:width .5s ease}
+.hp-bar-fill.low{background:linear-gradient(90deg,#8b0000,#ff0000)}
+.mana-bar-bg{background:#1a1a2e;border-radius:6px;height:14px;overflow:hidden;margin-bottom:6px}
+.mana-bar-fill{height:100%;background:linear-gradient(90deg,#1a3a6a,#4a90d9);border-radius:6px;transition:width .5s ease}
+.battle-log{background:#0a0a14;border:2px solid #2a2a4a;border-radius:12px;padding:12px;max-height:300px;overflow-y:auto;font-family:monospace;font-size:.9rem;line-height:1.6}
+.log-hit{color:#2d8a4e}.log-miss{color:#8b0000}.log-crit{color:#c9a227;font-weight:700}.log-loot{color:#8b2d8b}.log-dodge{color:#888}.log-magic{color:#4a90d9}.log-damage{color:#ff6b6b}.log-aoe{color:#ff6b35}
+.action-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:center}
+.action-btn{padding:12px 24px;border-radius:10px;font-weight:600;font-size:.95rem;min-width:120px}
+.action-btn.attack{background:#8b0000;color:white}.action-btn.magic{background:#4a90d9;color:white}.action-btn.inventory{background:#2d8a4e;color:white}.action-btn.flee{background:#555;color:white}.action-btn.boss{background:#c9a227;color:#0a0a14}.action-btn.chat{background:#8b2d8b;color:white}.action-btn.trade{background:#2d8a8a;color:white}.action-btn.kit{background:#d4a017;color:#0a0a14}.action-btn.case{background:#ff6b35;color:white}.action-btn.fullscreen{background:#1a1a3e;color:#4a90d9;border:2px solid #4a90d9}.action-btn.crystal{background:#ff2d95;color:white}
+.action-btn:disabled{opacity:.4;cursor:not-allowed}
+.enemy-count-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.enemy-count-btn{background:#141428;border:2px solid #2a2a4a;border-radius:12px;padding:20px;color:#e0e0e0;font-size:1.1rem;font-weight:600}
+.enemy-count-btn:hover{border-color:#8b0000;background:#1a1a3e}
+.inventory-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+.inv-slot{aspect-ratio:1;background:#0a0a14;border:2px solid #2a2a4a;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.4rem;cursor:pointer;position:relative;padding:4px}
+.inv-slot:hover{border-color:#c9a227}
+.inv-slot .item-name{font-size:.55rem;color:#aaa;text-align:center;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inv-slot .item-count{position:absolute;top:2px;right:4px;background:#c9a227;color:#0a0a14;font-size:.65rem;font-weight:700;padding:1px 4px;border-radius:4px}
+.inv-slot.item-rarity-common{border-color:#888}.inv-slot.item-rarity-uncommon{border-color:#2d8a4e}.inv-slot.item-rarity-rare{border-color:#4a90d9}.inv-slot.item-rarity-epic{border-color:#8b2d8b}.inv-slot.item-rarity-legendary{border-color:#c9a227;box-shadow:0 0 10px rgba(201,162,39,.3)}
+.hex-tree-wrapper{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px;overflow-x:auto}
+.hex-svg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.hex-row{display:flex;gap:8px;justify-content:center;position:relative;z-index:1}
+.hex-node{width:72px;height:82px;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:600;text-align:center;cursor:pointer;transition:all .3s;position:relative;padding:4px;line-height:1.2;z-index:2;flex-direction:column}
+.hex-node.small{background:#1a1a2e;border:2px solid #555;color:#aaa}.hex-node.big{background:#2a1a4a;border:2px solid #8b2d8b;color:#e0e0e0}.hex-node.keystone{background:#3a2a0a;border:2px solid #c9a227;color:#c9a227;animation:pulse 2s infinite}.hex-node.unlocked{filter:brightness(1.4);box-shadow:0 0 15px rgba(201,162,39,.4)}.hex-node.available{border-color:#4a90d9}.hex-node:hover{transform:scale(1.15);z-index:10}
+@keyframes pulse{0%,100%{box-shadow:0 0 5px rgba(201,162,39,.5)}50%{box-shadow:0 0 20px rgba(201,162,39,.8)}}
+.hex-tooltip{position:absolute;bottom:95%;left:50%;transform:translateX(-50%);background:#0a0a14;border:2px solid #c9a227;color:#e0e0e0;padding:10px 14px;border-radius:10px;white-space:nowrap;font-size:.75rem;z-index:100;pointer-events:none;opacity:0;transition:opacity .2s;min-width:160px;text-align:center;line-height:1.5}
+.hex-node:hover .hex-tooltip{opacity:1}
+.promo-input-group{display:flex;gap:8px;margin-top:12px}.promo-input-group .input-field{margin-bottom:0}
+.admin-btn{background:#8b2d8b;color:white;padding:8px 16px;border-radius:8px}
+.mod-btn{background:#1a3a6a;color:#4a90d9;padding:8px 16px;border-radius:8px;border:1px solid #4a90d9}.mod-btn:hover{background:#2a4a8a}
+.chat-box{background:#0a0a14;border:2px solid #2a2a4a;border-radius:12px;padding:12px;max-height:400px;overflow-y:auto;margin-bottom:12px}
+.chat-msg{padding:6px 0;border-bottom:1px solid #1a1a2e;font-size:.9rem}
+.chat-msg .tag{font-weight:700;padding:2px 6px;border-radius:4px;font-size:.75rem;margin-right:6px}
+.tag-sponsor{background:#1a3a6a;color:#4a90d9;border:1px solid #4a90d9}.tag-moderator{background:#1a1a3a;color:#4a90d9;border:1px solid #4a90d9}.tag-hero{background:#1a3a2a;color:#2d8a4e;border:1px solid #2d8a4e}.tag-imperator{background:#3a2a0a;color:#c9a227;border:1px solid #c9a227}.tag-admin{background:#3a0a0a;color:#ff4444;border:1px solid #ff4444}.tag-fakeadmin{background:#3a0a0a;color:#ff4444;border:1px solid #ff4444}
+.case-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.case-card{background:linear-gradient(145deg,#141428,#0f0f1e);border:2px solid #2a2a4a;border-radius:12px;padding:20px;text-align:center}.case-card:hover{border-color:#c9a227}
+.case-card h4{color:#c9a227;margin-bottom:8px}.case-card p{font-size:.8rem;color:#888}
+.admin-table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:12px}
+.admin-table th,.admin-table td{padding:10px 8px;text-align:left;border-bottom:1px solid #2a2a4a}
+.admin-table th{color:#c9a227;background:#0f0f1e}.admin-table tr:hover{background:#141428}
+@keyframes trollShake{0%,100%{transform:translate(0,0)}10%{transform:translate(-5px,5px)}20%{transform:translate(5px,-5px)}30%{transform:translate(-5px,-5px)}40%{transform:translate(5px,5px)}50%{transform:translate(-3px,3px)}60%{transform:translate(3px,-3px)}70%{transform:translate(-3px,-3px)}80%{transform:translate(3px,3px)}}
+@keyframes trollFlash{0%,100%{opacity:0;background:#000}25%{opacity:.9;background:#1a0000}50%{opacity:.7;background:#000}75%{opacity:.95;background:#2a0000}}
+@keyframes trollGlitch{0%{clip-path:inset(10% 0 80% 0);transform:translate(-3px,0);filter:hue-rotate(90deg)}20%{clip-path:inset(40% 0 40% 0);transform:translate(3px,0);filter:hue-rotate(180deg)}40%{clip-path:inset(80% 0 10% 0);transform:translate(-3px,0);filter:hue-rotate(270deg)}60%{clip-path:inset(20% 0 60% 0);transform:translate(3px,0);filter:hue-rotate(0deg)}80%{clip-path:inset(60% 0 20% 0);transform:translate(-3px,0);filter:hue-rotate(90deg)}100%{clip-path:inset(10% 0 80% 0);transform:translate(3px,0);filter:hue-rotate(180deg)}}
+@keyframes trollScanline{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}
+.troll-overlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:trollFlash .15s infinite;pointer-events:none}
+.troll-text{font-size:3.5rem;color:#ff0000;font-weight:900;letter-spacing:4px;text-shadow:0 0 20px #ff0000,0 0 40px #8b0000,0 0 80px #ff0000;animation:trollShake .2s infinite,trollGlitch .3s infinite}
+.troll-sub{font-size:1.8rem;color:#ff4444;margin-top:24px;font-weight:700;animation:trollShake .35s infinite reverse;text-shadow:0 0 10px #ff4444}
+.troll-hint{font-size:.9rem;color:#666;margin-top:60px;animation:trollShake .5s infinite}
+.troll-scanline{position:absolute;top:0;left:0;right:0;height:4px;background:rgba(255,0,0,.6);box-shadow:0 0 20px rgba(255,0,0,.8);animation:trollScanline 1s linear infinite}
+.announce-banner{position:fixed;top:0;left:0;right:0;background:linear-gradient(90deg,#8b0000,#ff0000,#8b0000);color:white;padding:14px;text-align:center;z-index:9998;font-weight:700;font-size:1.1rem;text-shadow:0 0 10px rgba(0,0,0,.5);letter-spacing:1px;animation:fadeIn .3s ease}
+.mod-step-label{color:#c9a227;font-size:.85rem;font-weight:600;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px}
+.mod-player-card{background:#141428;border:2px solid #2a2a4a;border-radius:12px;padding:14px;cursor:pointer;text-align:center;transition:all .2s}.mod-player-card:hover{border-color:#4a90d9;background:#1a1a3e}.mod-player-card.selected{border-color:#c9a227;box-shadow:0 0 15px rgba(201,162,39,.3);background:#1a1a2e}.mod-player-card h4{color:#e0e0e0;margin-bottom:4px}.mod-player-card p{font-size:.75rem;color:#888}.mod-player-card .priv-badge{font-size:.65rem;padding:2px 6px;border-radius:4px;margin-top:4px;display:inline-block}
+.mod-action-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+@media(max-width:600px){.mod-action-grid{grid-template-columns:repeat(2,1fr)}}
+.mod-action-btn{background:#141428;border:2px solid #2a2a4a;border-radius:10px;padding:14px 8px;color:#e0e0e0;font-size:.9rem;font-weight:600;text-align:center}.mod-action-btn:hover{border-color:#4a90d9;background:#1a1a3e}.mod-action-btn.selected{border-color:#c9a227;background:#1a1a2e;box-shadow:0 0 10px rgba(201,162,39,.2)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}.fade-in{animation:fadeIn .4s ease}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:#0a0a14}::-webkit-scrollbar-thumb{background:#2a2a4a;border-radius:4px}::-webkit-scrollbar-thumb:hover{background:#3a3a6a}
+@media(max-width:600px){.login-title{font-size:1.5rem}.battle-arena{flex-direction:column;align-items:center}.location-grid{grid-template-columns:1fr}.inventory-grid{grid-template-columns:repeat(4,1fr)}.hex-node{width:56px;height:64px;font-size:.55rem}.enemy-count-grid{grid-template-columns:1fr}.admin-table{font-size:.75rem}.admin-table th,.admin-table td{padding:6px 4px}.troll-text{font-size:2rem}.troll-sub{font-size:1.2rem}.mod-action-grid{grid-template-columns:1fr}}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.filter-bar select,.filter-bar input{background:#0a0a14;border:2px solid #2a2a4a;border-radius:8px;color:#e0e0e0;padding:8px 12px;font-size:.85rem}
+.craft-panel{background:#141428;border:2px solid #2a2a4a;border-radius:12px;padding:16px;margin-top:16px}
+.craft-panel h4{color:#c9a227;margin-bottom:12px}
+.craft-btn{background:linear-gradient(135deg,#8b2d8b,#4a1a6a);color:white;padding:10px 20px;border-radius:8px;font-weight:600;margin-top:8px;width:100%}
+.craft-btn:hover{filter:brightness(1.2)}
+.craft-btn:disabled{opacity:.4;cursor:not-allowed}
+.leaderboard-table{width:100%;border-collapse:collapse;margin-top:12px}
+.leaderboard-table th,.leaderboard-table td{padding:10px;border-bottom:1px solid #2a2a4a;text-align:left}
+.leaderboard-table th{color:#c9a227}
+.leaderboard-table tr:nth-child(even){background:#141428}
+.equip-btn{font-size:.6rem;padding:2px 6px;background:#4a90d9;color:white;border-radius:4px;margin-top:2px}
+.use-btn{font-size:.6rem;padding:2px 6px;background:#2d8a4e;color:white;border-radius:4px;margin-top:2px}
+.crystal-active{background:linear-gradient(90deg,#ff2d95,#8b2d8b);border:2px solid #ff2d95;border-radius:8px;padding:8px 12px;margin-bottom:12px;text-align:center;font-weight:700}
+.auth-toggle{color:#4a90d9;cursor:pointer;text-decoration:underline;font-size:.9rem}
+</style>
+<base target="_blank">
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useCallback } = React;
+
+// ═══════════════════════════════════════════════════
+//  SUPABASE CONFIG — ЗАМЕНИТЕ НА СВОИ ДАННЫЕ
+// ═══════════════════════════════════════════════════
+const SUPABASE_URL = 'https://dvlpzngkoduibypkplvv.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_avLsOC5K7NjvSLTExRueOg_pLM8BNRB';
+
+// ═══════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════
+
+const CLASSES = {
+  warrior:{name:"Воин",hp:100,str:14,dex:8,int:5,accuracy:12,crit:5,weapon:{name:"Меч",min:8,max:14,type:"sword",speed:1},shield:true,passive:"Стена: +15% блок, враги -15% к попаданию по воину",plus:"Высокое HP, щит, блок",minus:"Низкая ловкость, мало маны"},
+  archer:{name:"Лучник",hp:75,str:8,dex:16,int:7,accuracy:16,crit:10,weapon:{name:"Лук",min:5,max:11,type:"bow",speed:1,range:25},passive:"Град стрел: один выстрел наносит урон ВСЕМ врагам",plus:"AoE урон, высокая точность, крит",minus:"Низкое HP, урон по одному слабый"},
+  rogue:{name:"Вор",hp:70,str:10,dex:18,int:8,accuracy:14,crit:15,weapon:{name:"Нож",min:6,max:10,type:"dagger",speed:2},passive:"Тень: -10% шансу попадания по вору из дальнобойного. +5% уклонения",plus:"Высокое уклонение, крит, скорость",minus:"Низкое HP, слабый урон"},
+  necromancer:{name:"Некромант",hp:65,str:5,dex:8,int:17,accuracy:10,crit:5,weapon:{name:"Костяной посох",min:4,max:8,type:"staff",speed:1},passive:"Порабощение: 30% шанс при убийстве зомби/скелета — призыв союзника на 3 хода",plus:"Высокая мана, призывы, магия",minus:"Низкое HP, слабый физ. урон"},
+  mage:{name:"Маг",hp:70,str:5,dex:9,int:18,accuracy:11,crit:8,weapon:{name:"Посох",min:5,max:9,type:"staff",speed:1},passive:"Перегрузка: 20% шанс, что заклинание не тратит ману",plus:"Мощная магия, высокая мана",minus:"Низкое HP, слабый физ. урон"},
+  blacksmith:{name:"Кузнец",hp:90,str:16,dex:6,int:9,accuracy:9,crit:4,weapon:{name:"Булава",min:10,max:18,type:"hammer",speed:.5},passive:"Крепкий орешек: +20% эффективности брони. Удар оглушает (20% пропуск хода)",plus:"Высокий урон, броня, оглушение",minus:"Медленная атака, низкая ловкость"}
+};
+
+const LOCATIONS = [
+  {id:1,name:"Развалины деревни",level:1,expMod:1.0,lootMod:1.0,feature:"Стартовая"},
+  {id:2,name:"Туманный лес",level:1,expMod:1.1,lootMod:1.0,feature:"-5% к шансу попадания всех"},
+  {id:3,name:"Старое кладбище",level:2,expMod:1.2,lootMod:1.1,feature:"Призрак: 30% игнор. физ. урона"},
+  {id:4,name:"Заброшенная шахта",level:3,expMod:1.3,lootMod:1.2,feature:"+10% шанс найти Железо"},
+  {id:5,name:"Болото",level:4,expMod:1.4,lootMod:1.2,feature:"-10% уклонения всех"},
+  {id:6,name:"Разрушенный замок",level:5,expMod:1.5,lootMod:1.3,feature:"+15% брони врагов"},
+  {id:7,name:"Подземелья",level:6,expMod:1.6,lootMod:1.4,feature:"Враги: +10% шанс каста"},
+  {id:8,name:"Ледяные пещеры",level:7,expMod:1.7,lootMod:1.4,feature:"20% шанс заморозки игрока"},
+  {id:9,name:"Огненные земли",level:8,expMod:1.8,lootMod:1.5,feature:"25% поджог при попадании"},
+  {id:10,name:"Лес энтов",level:9,expMod:1.9,lootMod:1.5,feature:"Энты: реген 3 HP/ход"},
+  {id:11,name:"Пустоши",level:10,expMod:2.0,lootMod:1.6,feature:"-20% к шансу попадания луком"},
+  {id:12,name:"Гробница древних",level:11,expMod:2.1,lootMod:1.7,feature:"Мумии: 15% проклятья"},
+  {id:13,name:"Башня мага",level:12,expMod:2.2,lootMod:1.8,feature:"Враги: +20% маны"},
+  {id:14,name:"Адские врата",level:13,expMod:2.3,lootMod:1.9,feature:"Демоны: +10% крита"},
+  {id:15,name:"Разлом",level:14,expMod:2.5,lootMod:2.0,feature:"Все враги +20% HP"}
+];
+
+const BESTIARY = {
+  1:[{name:"Гнилец",type:"Зомби",hp:40,dmgMin:3,dmgMax:6,hit:55,armor:0,exp:15,maxGroup:3,feature:""},{name:"Костолом",type:"Зомби",hp:55,dmgMin:4,dmgMax:8,hit:60,armor:1,exp:20,maxGroup:2,feature:""},{name:"Падальщик",type:"Зомби",hp:45,dmgMin:3,dmgMax:7,hit:58,armor:0,exp:18,maxGroup:3,feature:"15% заразить (-2 HP/ход, 3 хода)"},{name:"Погибший староста",type:"Зомби",hp:120,dmgMin:6,dmgMax:12,hit:65,armor:2,exp:80,maxGroup:1,feature:"Призывает 1 Гнильца каждые 3 хода",isBoss:true}],
+  2:[{name:"Туманный паук",type:"Паук",hp:35,dmgMin:4,dmgMax:7,hit:60,armor:0,exp:18,maxGroup:3,feature:"20% опутать (пропуск хода)"},{name:"Леший-отродье",type:"Дух",hp:50,dmgMin:5,dmgMax:9,hit:62,armor:1,exp:22,maxGroup:2,feature:"10% исчезнуть (+50% уклонение на 1 ход)"},{name:"Болотный жук",type:"Жук",hp:60,dmgMin:3,dmgMax:5,hit:55,armor:2,exp:20,maxGroup:3,feature:"+10% брони соседним мобам"},{name:"Паучья мать",type:"Паук",hp:150,dmgMin:7,dmgMax:14,hit:68,armor:2,exp:100,maxGroup:1,feature:"Призывает 2 Туманных паука при 50% HP",isBoss:true}],
+  3:[{name:"Кладбищенский сторож",type:"Скелет",hp:45,dmgMin:5,dmgMax:9,hit:65,armor:1,exp:22,maxGroup:3,feature:""},{name:"Восставший погребщик",type:"Зомби",hp:65,dmgMin:4,dmgMax:8,hit:58,armor:2,exp:25,maxGroup:2,feature:"При смерти: 30% воскресить как Гнильца"},{name:"Блуждающий фонарь",type:"Призрак",hp:30,dmgMin:6,dmgMax:10,hit:70,armor:0,exp:28,maxGroup:2,feature:"30% игнорирования физ. урона"},{name:"Хранитель склепа",type:"Скелет",hp:140,dmgMin:8,dmgMax:15,hit:72,armor:3,exp:110,maxGroup:1,feature:"+20% брони всем мобам",isBoss:true}],
+  4:[{name:"Шахтёр-зомби",type:"Зомби",hp:55,dmgMin:5,dmgMax:10,hit:62,armor:2,exp:25,maxGroup:3,feature:""},{name:"Крысиный грызун",type:"Зверь",hp:40,dmgMin:4,dmgMax:8,hit:68,armor:0,exp:20,maxGroup:3,feature:"2 атаки/ход"},{name:"Пещерный слизень",type:"Слизь",hp:80,dmgMin:3,dmgMax:6,hit:50,armor:3,exp:30,maxGroup:2,feature:"20% обезоружить (1 ход)"},{name:"Король крыс",type:"Зверь",hp:160,dmgMin:9,dmgMax:16,hit:70,armor:2,exp:120,maxGroup:1,feature:"Призывает 2 Крысиных грызунов каждые 2 хода",isBoss:true}],
+  5:[{name:"Болотник",type:"Зомби",hp:70,dmgMin:5,dmgMax:9,hit:60,armor:2,exp:30,maxGroup:3,feature:""},{name:"Ядовитая лягушка",type:"Жаба",hp:45,dmgMin:4,dmgMax:7,hit:65,armor:0,exp:28,maxGroup:3,feature:"30% яд (2 ур/ход, 4 хода)"},{name:"Тролль-отродье",type:"Тролль",hp:90,dmgMin:6,dmgMax:11,hit:58,armor:3,exp:35,maxGroup:2,feature:"Реген 2 HP/ход"},{name:"Старший тролль",type:"Тролль",hp:180,dmgMin:10,dmgMax:18,hit:65,armor:4,exp:140,maxGroup:1,feature:"Реген 5 HP/ход. При 50% HP: +50% урона",isBoss:true}],
+  6:[{name:"Замковый страж",type:"Скелет",hp:65,dmgMin:6,dmgMax:10,hit:68,armor:3,exp:32,maxGroup:3,feature:""},{name:"Призрак служанки",type:"Призрак",hp:50,dmgMin:5,dmgMax:9,hit:72,armor:0,exp:30,maxGroup:2,feature:"30% игнорирования физ. урона"},{name:"Падший рыцарь",type:"Нежить",hp:80,dmgMin:7,dmgMax:12,hit:70,armor:3,exp:38,maxGroup:2,feature:"15% контратаки"},{name:"Рыцарь-отступник",type:"Нежить",hp:200,dmgMin:12,dmgMax:20,hit:75,armor:5,exp:160,maxGroup:1,feature:"Щит: +15% блока. При смерти: 15% легендарный меч",isBoss:true}],
+  7:[{name:"Тёмный эльф-разбойник",type:"Эльф",hp:60,dmgMin:7,dmgMax:11,hit:72,armor:1,exp:35,maxGroup:3,feature:"+5% крита"},{name:"Скелет-лучник",type:"Скелет",hp:50,dmgMin:6,dmgMax:10,hit:75,armor:1,exp:32,maxGroup:3,feature:"Дальний бой"},{name:"Паук-отродье",type:"Паук",hp:70,dmgMin:5,dmgMax:9,hit:65,armor:2,exp:34,maxGroup:2,feature:"25% опутать"},{name:"Хранитель подземелий",type:"Конструкт",hp:220,dmgMin:11,dmgMax:19,hit:70,armor:5,exp:180,maxGroup:1,feature:"Иммунитет к яду. При 30% HP: удвоение скорости",isBoss:true}],
+  8:[{name:"Ледяной зомби",type:"Зомби",hp:75,dmgMin:6,dmgMax:10,hit:62,armor:3,exp:38,maxGroup:3,feature:"20% заморозка (пропуск хода)"},{name:"Снежный волк",type:"Зверь",hp:65,dmgMin:7,dmgMax:12,hit:70,armor:1,exp:36,maxGroup:3,feature:"+10% урон при первой атаке"},{name:"Ледяной элементаль",type:"Элементаль",hp:90,dmgMin:5,dmgMax:9,hit:65,armor:4,exp:42,maxGroup:2,feature:"30% заморозка. Иммунитет к ледяной магии"},{name:"Ледяной великан",type:"Великан",hp:250,dmgMin:14,dmgMax:22,hit:68,armor:6,exp:200,maxGroup:1,feature:"Атакует всех сразу. 20% заморозка",isBoss:true}],
+  9:[{name:"Огненный скелет",type:"Скелет",hp:70,dmgMin:7,dmgMax:12,hit:68,armor:2,exp:40,maxGroup:3,feature:"25% поджог (3 ур/ход, 3 хода)"},{name:"Демон-отступник",type:"Демон",hp:85,dmgMin:8,dmgMax:13,hit:70,armor:2,exp:45,maxGroup:2,feature:"+10% крита"},{name:"Лава-зомби",type:"Зомби",hp:100,dmgMin:6,dmgMax:11,hit:60,armor:4,exp:42,maxGroup:2,feature:"При смерти: взрыв 5 урона всем"},{name:"Ифрит",type:"Демон",hp:280,dmgMin:15,dmgMax:24,hit:72,armor:4,exp:220,maxGroup:1,feature:"30% поджог. Призывает 1 Демона-отродье каждые 2 хода",isBoss:true}],
+  10:[{name:"Молодой энт",type:"Энт",hp:90,dmgMin:6,dmgMax:10,hit:60,armor:4,exp:42,maxGroup:3,feature:"Реген 3 HP/ход"},{name:"Лесной волк",type:"Зверь",hp:70,dmgMin:7,dmgMax:12,hit:72,armor:1,exp:40,maxGroup:3,feature:"Атакует с наименьшим HP"},{name:"Друид-изгой",type:"Маг",hp:60,dmgMin:5,dmgMax:9,hit:68,armor:1,exp:45,maxGroup:2,feature:"Кастует Лечение на союзника (+15 HP)"},{name:"Старый Энт",type:"Энт",hp:300,dmgMin:12,dmgMax:18,hit:65,armor:6,exp:240,maxGroup:1,feature:"Реген 8 HP/ход. При 50% HP: корни (пропуск хода, 20%)",isBoss:true}],
+  11:[{name:"Мародёр-грабитель",type:"Человек",hp:75,dmgMin:7,dmgMax:12,hit:70,armor:2,exp:45,maxGroup:3,feature:"20% украсть 1 предмет"},{name:"Гул-стервятник",type:"Нежить",hp:85,dmgMin:6,dmgMax:11,hit:65,armor:2,exp:42,maxGroup:3,feature:"+20% урон против HP < 30%"},{name:"Песчаный зомби",type:"Зомби",hp:95,dmgMin:5,dmgMax:9,hit:58,armor:4,exp:40,maxGroup:2,feature:"15% ослепить (-10% точности, 2 хода)"},{name:"Вождь мародёров",type:"Человек",hp:260,dmgMin:13,dmgMax:21,hit:75,armor:4,exp:200,maxGroup:1,feature:"Призывает 1 Мародёра каждый ход. +15% крита",isBoss:true}],
+  12:[{name:"Мумия",type:"Нежить",hp:80,dmgMin:6,dmgMax:10,hit:62,armor:3,exp:48,maxGroup:3,feature:"15% проклятье (-10% точности, 3 хода)"},{name:"Скелет-фараон",type:"Скелет",hp:70,dmgMin:8,dmgMax:13,hit:72,armor:2,exp:50,maxGroup:2,feature:"+10% урон магией"},{name:"Теневой дух",type:"Дух",hp:60,dmgMin:7,dmgMax:11,hit:75,armor:0,exp:52,maxGroup:2,feature:"40% игнорирования физ. урона"},{name:"Фараон-лич",type:"Лич",hp:280,dmgMin:14,dmgMax:22,hit:70,armor:5,exp:260,maxGroup:1,feature:"Кастует Огненный шар. Призывает 2 Мумии при 60% HP",isBoss:true}],
+  13:[{name:"Маг-отступник",type:"Маг",hp:70,dmgMin:7,dmgMax:12,hit:70,armor:1,exp:55,maxGroup:3,feature:"Кастует Ледяную стрелу (8 маны, 8-14, 30% заморозка)"},{name:"Каменный голем",type:"Голем",hp:120,dmgMin:5,dmgMax:9,hit:55,armor:6,exp:50,maxGroup:2,feature:"Иммунитет к яду и кровотечению"},{name:"Призванный элементаль",type:"Элементаль",hp:85,dmgMin:6,dmgMax:11,hit:65,armor:3,exp:48,maxGroup:2,feature:"Случайный элемент: 25% поджог/заморозка/шок"},{name:"Архимаг",type:"Маг",hp:260,dmgMin:10,dmgMax:16,hit:75,armor:3,exp:280,maxGroup:1,feature:"Кастует каждый ход. 20% отразить заклинание",isBoss:true}],
+  14:[{name:"Демон-бес",type:"Демон",hp:90,dmgMin:8,dmgMax:14,hit:72,armor:2,exp:58,maxGroup:3,feature:"+10% крита"},{name:"Адская гончая",type:"Демон",hp:100,dmgMin:7,dmgMax:12,hit:75,armor:2,exp:55,maxGroup:3,feature:"2 атаки/ход"},{name:"Падший ангел",type:"Ангел",hp:110,dmgMin:9,dmgMax:15,hit:70,armor:4,exp:62,maxGroup:2,feature:"20% исцелить себя на 15 HP"},{name:"Повелитель демонов",type:"Демон",hp:320,dmgMin:16,dmgMax:26,hit:75,armor:5,exp:300,maxGroup:1,feature:"+15% крита. Призывает 1 Демона-беса каждый ход. Аура: +10% урона демонам",isBoss:true}],
+  15:[{name:"Тёмный рыцарь",type:"Нежить",hp:110,dmgMin:9,dmgMax:15,hit:72,armor:5,exp:65,maxGroup:3,feature:"15% контратака"},{name:"Аватар тьмы",type:"Дух",hp:95,dmgMin:8,dmgMax:14,hit:75,armor:2,exp:68,maxGroup:2,feature:"30% игнорирования физ. урона"},{name:"Порождение разлома",type:"Аберрация",hp:130,dmgMin:7,dmgMax:13,hit:68,armor:5,exp:70,maxGroup:2,feature:"При смерти: взрыв 8 урона всем"},{name:"Аватар Разлома",type:"Бог",hp:400,dmgMin:18,dmgMax:30,hit:78,armor:6,exp:500,maxGroup:1,feature:"Фаза 2 (200 HP): +20% урона, +10% попадания, атакует всех",isBoss:true}]
+};
+
+const HEX_NODES = [
+  {id:0,name:"Старт",zone:"center",type:"keystone",effect:"Начало пути",cost:0,row:0,col:2,desc:"Центральная точка. Открывает соседние таланты."},
+  {id:1,name:"Железная кожа",zone:"red",type:"small",effect:"+3% брони",cost:1,row:1,col:1,desc:"Увеличивает броню на 3%."},
+  {id:2,name:"Кошачьи рефлексы",zone:"green",type:"small",effect:"+2% уклонения",cost:1,row:1,col:2,desc:"Увеличивает уклонение на 2%."},
+  {id:3,name:"Поток астрала",zone:"blue",type:"small",effect:"+3 маны",cost:1,row:1,col:3,desc:"Увеличивает максимальную ману на 3."},
+  {id:4,name:"Кувалда",zone:"red",type:"big",effect:"+5% урона мечом/булавой",cost:2,row:2,col:0,desc:"Увеличивает урон мечами и булавами на 5%."},
+  {id:5,name:"Мощь",zone:"red",type:"small",effect:"+2% силы",cost:1,row:2,col:1,desc:"Увеличивает силу на 2%."},
+  {id:6,name:"Ядовитое лезвие",zone:"green",type:"big",effect:"Нож: +10% яд",cost:2,row:2,col:2,desc:"Ножи получают 10% шанс наложить яд (2 ур/ход, 3 хода)."},
+  {id:7,name:"Крит",zone:"green",type:"small",effect:"+2% крита",cost:1,row:2,col:3,desc:"Увеличивает шанс крита на 2%."},
+  {id:8,name:"Перегрузка",zone:"blue",type:"big",effect:"+8% шанс каста, +5% крита заклинаний",cost:2,row:2,col:4,desc:"Увеличивает шанс успешного каста на 8% и крит заклинаний на 5%."},
+  {id:9,name:"Стена плоти",zone:"red",type:"keystone",effect:"+25% HP, -10% уклонения",cost:3,row:3,col:0,desc:"Кейстоун: +25% максимального HP, но -10% к уклонению."},
+  {id:10,name:"Берсерк",zone:"red",type:"small",effect:"+3% урона при HP < 30%",cost:1,row:3,col:1,desc:"При HP ниже 30% увеличивает урон на 3%."},
+  {id:11,name:"Призрак в ночи",zone:"green",type:"keystone",effect:"+20% уклонения, -15% брони",cost:3,row:3,col:2,desc:"Кейстоун: +20% уклонения, но -15% брони."},
+  {id:12,name:"Скорость",zone:"green",type:"small",effect:"+3% скорости",cost:1,row:3,col:3,desc:"Увеличивает скорость атаки на 3%."},
+  {id:13,name:"Лич",zone:"blue",type:"keystone",effect:"Призывы: +50% HP, +30% урона",cost:3,row:3,col:4,desc:"Кейстоун: призывы получают +50% HP и +30% урона."},
+  {id:14,name:"Разрушитель",zone:"red",type:"keystone",effect:"+30% урона, -20% блока",cost:3,row:4,col:0,desc:"Кейстоун: +30% урона, но -20% к шансу блока."},
+  {id:15,name:"Титан",zone:"red",type:"big",effect:"+8 HP, +2% брони",cost:2,row:4,col:1,desc:"Увеличивает HP на 8 и броню на 2%."},
+  {id:16,name:"Алхимик",zone:"gold",type:"keystone",effect:"Зелья +50% эффективности",cost:3,row:4,col:2,desc:"Кейстоун: зелья исцеления и маны на 50% эффективнее."},
+  {id:17,name:"Судья",zone:"gold",type:"keystone",effect:"Криты лечат на 10% от урона",cost:3,row:4,col:3,desc:"Кейстоун: при критическом ударе вы исцеляетесь на 10% от нанесённого урона."},
+  {id:18,name:"Элементаль",zone:"blue",type:"big",effect:"+5% элементального урона",cost:2,row:4,col:4,desc:"Увеличивает урон огнём, льдом и молнией на 5%."}
+];
+
+const HEX_CONNECTIONS = [[0,1],[0,2],[0,3],[1,4],[1,5],[2,6],[2,7],[3,8],[4,9],[5,9],[5,10],[6,11],[7,11],[7,12],[8,13],[9,14],[10,14],[10,15],[11,16],[12,16],[12,17],[13,18],[14,15],[15,16],[16,17],[17,18]];
+
+const MAGIC_SPELLS = [
+  {name:"Огненный шар",mana:10,dmgMin:12,dmgMax:20,effect:"20% поджог",type:"fire"},
+  {name:"Ледяная стрела",mana:8,dmgMin:8,dmgMax:14,effect:"30% заморозка",type:"ice"},
+  {name:"Молния",mana:15,dmgMin:15,dmgMax:25,effect:"50% шанс поразить второго",type:"lightning"},
+  {name:"Лечение",mana:12,healMin:15,healMax:25,effect:"Восстановление HP",type:"heal"},
+  {name:"Призыв скелета",mana:20,effect:"Союзник 30 HP, урон 3-6",type:"summon"},
+  {name:"Огненная стена",mana:18,dmgMin:10,dmgMax:16,effect:"AoE огонь всем врагам",type:"fire"},
+  {name:"Ледяной щит",mana:14,effect:"+15 брони на 3 хода",type:"ice"},
+  {name:"Цепная молния",mana:22,dmgMin:12,dmgMax:20,effect:"Урон всем врагам",type:"lightning"},
+  {name:"Воскрешение",mana:35,healMin:50,healMax:80,effect:"Восстановление HP",type:"heal"},
+  {name:"Метеорит",mana:30,dmgMin:25,dmgMax:40,effect:"Массивный AoE урон",type:"fire"}
+];
+
+const ITEMS = [
+  {name:"Ржавый меч",rarity:"common",type:"weapon",subtype:"sword",icon:"⚔️",location:1,stats:{min:5,max:9,speed:1},stackable:false},
+  {name:"Стальной меч",rarity:"uncommon",type:"weapon",subtype:"sword",icon:"🗡️",location:3,stats:{min:8,max:14,speed:1},stackable:false},
+  {name:"Меч паладина",rarity:"rare",type:"weapon",subtype:"sword",icon:"⚔️",location:6,stats:{min:12,max:20,speed:1},stackable:false},
+  {name:"Клинок тьмы",rarity:"epic",type:"weapon",subtype:"sword",icon:"🗡️",location:10,stats:{min:18,max:28,speed:1},stackable:false},
+  {name:"Экскалибур",rarity:"legendary",type:"weapon",subtype:"sword",icon:"⚔️",location:15,stats:{min:30,max:45,speed:1},stackable:false},
+  {name:"Деревянный лук",rarity:"common",type:"weapon",subtype:"bow",icon:"🏹",location:1,stats:{min:4,max:8,speed:1,range:25},stackable:false},
+  {name:"Лук охотника",rarity:"uncommon",type:"weapon",subtype:"bow",icon:"🏹",location:2,stats:{min:7,max:12,speed:1,range:25},stackable:false},
+  {name:"Лук эльфов",rarity:"rare",type:"weapon",subtype:"bow",icon:"🏹",location:5,stats:{min:10,max:18,speed:1,range:30},stackable:false},
+  {name:"Лук ветра",rarity:"epic",type:"weapon",subtype:"bow",icon:"🏹",location:8,stats:{min:15,max:25,speed:1,range:35},stackable:false},
+  {name:"Лук Аполлона",rarity:"legendary",type:"weapon",subtype:"bow",icon:"🏹",location:12,stats:{min:25,max:40,speed:1,range:40},stackable:false},
+  {name:"Кухонный нож",rarity:"common",type:"weapon",subtype:"dagger",icon:"🔪",location:1,stats:{min:3,max:6,speed:2},stackable:false},
+  {name:"Кинжал",rarity:"uncommon",type:"weapon",subtype:"dagger",icon:"🗡️",location:2,stats:{min:5,max:9,speed:2},stackable:false},
+  {name:"Ядовитый кинжал",rarity:"rare",type:"weapon",subtype:"dagger",icon:"🗡️",location:4,stats:{min:8,max:14,speed:2},stackable:false},
+  {name:"Клинок теней",rarity:"epic",type:"weapon",subtype:"dagger",icon:"🗡️",location:7,stats:{min:12,max:20,speed:2},stackable:false},
+  {name:"Клинок судьбы",rarity:"legendary",type:"weapon",subtype:"dagger",icon:"🗡️",location:11,stats:{min:20,max:32,speed:2},stackable:false},
+  {name:"Каменный молот",rarity:"common",type:"weapon",subtype:"hammer",icon:"🔨",location:1,stats:{min:6,max:10,speed:.5},stackable:false},
+  {name:"Боевой молот",rarity:"uncommon",type:"weapon",subtype:"hammer",icon:"🔨",location:3,stats:{min:10,max:16,speed:.5},stackable:false},
+  {name:"Молот гномов",rarity:"rare",type:"weapon",subtype:"hammer",icon:"🔨",location:6,stats:{min:14,max:22,speed:.5},stackable:false},
+  {name:"Молот грома",rarity:"epic",type:"weapon",subtype:"hammer",icon:"⚡",location:9,stats:{min:20,max:32,speed:.5},stackable:false},
+  {name:"Молот Тора",rarity:"legendary",type:"weapon",subtype:"hammer",icon:"⚡",location:14,stats:{min:35,max:50,speed:.5},stackable:false},
+  {name:"Деревянный посох",rarity:"common",type:"weapon",subtype:"staff",icon:"🪄",location:1,stats:{min:4,max:7,speed:1},stackable:false},
+  {name:"Посох мага",rarity:"uncommon",type:"weapon",subtype:"staff",icon:"🪄",location:2,stats:{min:6,max:11,speed:1},stackable:false},
+  {name:"Посох мудреца",rarity:"rare",type:"weapon",subtype:"staff",icon:"🪄",location:5,stats:{min:9,max:16,speed:1},stackable:false},
+  {name:"Посох архимага",rarity:"epic",type:"weapon",subtype:"staff",icon:"🪄",location:10,stats:{min:14,max:24,speed:1},stackable:false},
+  {name:"Посох богов",rarity:"legendary",type:"weapon",subtype:"staff",icon:"🪄",location:15,stats:{min:25,max:38,speed:1},stackable:false},
+  {name:"Книга искр",rarity:"common",type:"weapon",subtype:"spellbook",icon:"📖",location:1,stats:{min:5,max:9,speed:1},stackable:false},
+  {name:"Книга пламени",rarity:"uncommon",type:"weapon",subtype:"spellbook",icon:"📖",location:3,stats:{min:8,max:14,speed:1},stackable:false},
+  {name:"Книга льда",rarity:"rare",type:"weapon",subtype:"spellbook",icon:"📖",location:6,stats:{min:12,max:20,speed:1},stackable:false},
+  {name:"Книга теней",rarity:"epic",type:"weapon",subtype:"spellbook",icon:"📖",location:9,stats:{min:18,max:28,speed:1},stackable:false},
+  {name:"Книга судьбы",rarity:"legendary",type:"weapon",subtype:"spellbook",icon:"📖",location:13,stats:{min:28,max:42,speed:1},stackable:false},
+  {name:"Тряпичная броня",rarity:"common",type:"armor",icon:"👕",location:1,stats:{armor:1},stackable:false},
+  {name:"Кожаная броня",rarity:"uncommon",type:"armor",icon:"🥋",location:2,stats:{armor:2},stackable:false},
+  {name:"Кольчуга",rarity:"rare",type:"armor",icon:"🛡️",location:4,stats:{armor:4},stackable:false},
+  {name:"Пластинчатая броня",rarity:"epic",type:"armor",icon:"🛡️",location:7,stats:{armor:7},stackable:false},
+  {name:"Броня дракона",rarity:"legendary",type:"armor",icon:"🛡️",location:11,stats:{armor:12},stackable:false},
+  {name:"Деревянный щит",rarity:"common",type:"shield",icon:"🛡️",location:1,stats:{block:5},stackable:false},
+  {name:"Железный щит",rarity:"uncommon",type:"shield",icon:"🛡️",location:3,stats:{block:10},stackable:false},
+  {name:"Стальной щит",rarity:"rare",type:"shield",icon:"🛡️",location:5,stats:{block:15},stackable:false},
+  {name:"Щит паладина",rarity:"epic",type:"shield",icon:"🛡️",location:8,stats:{block:22},stackable:false},
+  {name:"Щит богов",rarity:"legendary",type:"shield",icon:"🛡️",location:13,stats:{block:35},stackable:false},
+  {name:"Тряпка",rarity:"common",type:"material",icon:"🧵",location:0,stackable:true},
+  {name:"Ржавый гвоздь",rarity:"common",type:"material",icon:"🔩",location:0,stackable:true},
+  {name:"Трупная пыль",rarity:"uncommon",type:"material",icon:"💀",location:0,stackable:true},
+  {name:"Кожа",rarity:"rare",type:"material",icon:"🐍",location:0,stackable:true},
+  {name:"Кость",rarity:"common",type:"material",icon:"🦴",location:0,stackable:true},
+  {name:"Древний осколок",rarity:"rare",type:"material",icon:"💎",location:0,stackable:true},
+  {name:"Рунный камень",rarity:"epic",type:"material",icon:"🔮",location:0,stackable:true},
+  {name:"Эпический осколок",rarity:"epic",type:"shard",icon:"💠",location:-1,stackable:true},
+  {name:"Легендарный осколок",rarity:"legendary",type:"shard",icon:"💎",location:-1,stackable:true},
+  {name:"Кристалл силы",rarity:"epic",type:"crystal",subtype:"power",icon:"🔴",location:-1,effect:"power",stackable:true},
+  {name:"Кристалл жизни",rarity:"epic",type:"crystal",subtype:"life",icon:"🟢",location:-1,effect:"life",stackable:true},
+  {name:"Кристалл добычи",rarity:"epic",type:"crystal",subtype:"loot",icon:"🟡",location:-1,effect:"loot",stackable:true},
+  {name:"Зелье здоровья",rarity:"common",type:"potion",effect:"heal",value:30,icon:"🧪",location:0,stackable:true},
+  {name:"Зелье маны",rarity:"common",type:"potion",effect:"mana",value:20,icon:"🧪",location:0,stackable:true},
+  {name:"Большое зелье здоровья",rarity:"uncommon",type:"potion",effect:"heal",value:60,icon:"🧪",location:0,stackable:true},
+  {name:"Большое зелье маны",rarity:"uncommon",type:"potion",effect:"mana",value:40,icon:"🧪",location:0,stackable:true},
+  {name:"Эликсир восстановления",rarity:"rare",type:"potion",effect:"heal",value:100,icon:"🧪",location:0,stackable:true}
+];
+
+const CASES = [
+  {id:"items",name:"Кейс с предметами",icon:"📦",desc:"Случайный предмет"},
+  {id:"gold",name:"Кейс с золотом",icon:"💰",desc:"50-200 золота"},
+  {id:"exp",name:"Кейс с опытом",icon:"⭐",desc:"50-150 опыта"},
+  {id:"privilege",name:"Кейс с привилегиями",icon:"👑",desc:"Шанс выбить привилегию!"}
+];
+
+const PRIVILEGES = {
+  sponsor:{name:"SPONSOR",tag:"tag-sponsor",kitExp:30,kitGold:10,color:"#4a90d9"},
+  hero:{name:"HERO",tag:"tag-hero",kitExp:70,kitGold:20,color:"#2d8a4e"},
+  imperator:{name:"IMPERATOR",tag:"tag-imperator",kitExp:100,kitGold:30,color:"#c9a227"},
+  fakeadmin:{name:"ADMIN",tag:"tag-fakeadmin",kitExp:0,kitGold:0,color:"#8b0000"},
+  moderator:{name:"MODERATOR",tag:"tag-moderator",kitExp:50,kitGold:15,color:"#4a90d9"}
+};
+
+// ═══════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════
+
+function generateId(){return Math.random().toString(36).substr(2,9)+Date.now().toString(36);}
+function rollD100(){return Math.floor(Math.random()*100);}
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function clamp(val,min,max){return Math.max(min,Math.min(max,val));}
+function getPrivilegeTag(priv){if(!priv)return null;const p=PRIVILEGES[priv];return p?{name:p.name,className:p.tag}:null;}
+function getItemCount(account,itemName){return (account.inventory||[]).filter(s=>s.name===itemName).reduce((sum,s)=>sum+(s.count||1),0);}
+
+function addItemToInventory(account,itemTemplate,count=1){
+  const inv=[...(account.inventory||[])];
+  if(itemTemplate.stackable){
+    const idx=inv.findIndex(s=>s.name===itemTemplate.name&&s.rarity===itemTemplate.rarity&&s.type===itemTemplate.type);
+    if(idx!==-1){inv[idx]={...inv[idx],count:(inv[idx].count||1)+count};return{...account,inventory:inv};}
+  }
+  for(let i=0;i<count;i++) inv.push({...itemTemplate,id:generateId(),count:1});
+  return{...account,inventory:inv};
+}
+
+function removeItemFromInventory(account,itemId,count=1){
+  const inv=[...(account.inventory||[])];
+  const idx=inv.findIndex(s=>s.id===itemId);
+  if(idx===-1)return account;
+  if((inv[idx].count||1)>count){inv[idx]={...inv[idx],count:inv[idx].count-count};}
+  else{inv.splice(idx,1);}
+  return{...account,inventory:inv};
+}
+
+function isPromoExpired(promo){
+  if(promo.expires){const d=new Date(promo.expires);if(d<Date.now())return true;}
+  if(promo.duration_hours){const hrs=(Date.now()-promo.created_at)/(1000*60*60);if(hrs>promo.duration_hours)return true;}
+  if(promo.duration_minutes){const mins=(Date.now()-promo.created_at)/(1000*60);if(mins>promo.duration_minutes)return true;}
+  return false;
+}
+
+// ═══════════════════════════════════════════════════
+//  API
+// ═══════════════════════════════════════════════════
+
+const api = {
+  async req(method, table, body, query) {
+    let url = `${SUPABASE_URL}/rest/v1/${table}`;
+    if (query) url += '?' + query;
+    const opts = {
+      method,
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      }
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url, opts);
+    if (!res.ok) {
+      const txt = await res.text().catch(()=>'');
+      console.error('API error:', res.status, txt);
+      throw new Error(`${res.status}: ${txt}`);
+    }
+    const txt = await res.text();
+    return txt ? JSON.parse(txt) : null;
+  },
+  select(table, query) { return this.req('GET', table, null, query || 'select=*'); },
+  selectOne(table, query) { return this.req('GET', table, null, query || 'select=*&limit=1'); },
+  insert(table, data) { return this.req('POST', table, data); },
+  update(table, id, data) { return this.req('PATCH', table, data, `id=eq.${id}`); },
+  upsert(table, data) { return this.req('POST', table, data, 'on_conflict=id'); },
+  delete(table, id) { return this.req('DELETE', table, null, `id=eq.${id}`); },
+  deleteWhere(table, col, val) { return this.req('DELETE', table, null, `${col}=eq.${val}`); }
+};
+
+// ═══════════════════════════════════════════════════
+//  GAME LOGIC
+// ═══════════════════════════════════════════════════
+
+function getEffectiveWeapon(account){
+  if(!account||!account.character)return null;
+  const eq=account.equipment||{};
+  if(eq.weapon){const item=(account.inventory||[]).find(s=>s.id===eq.weapon);if(item&&item.stats)return item;}
+  return account.character.weapon;
+}
+function getEffectiveArmor(account){return account?.equipment?.armor?1:0;}
+function getEffectiveShield(account){return account?.equipment?.shield?true:account?.character?.shield||false;}
+
+function calcHitChance(attacker,target,weapon,location){
+  let chance=70+(attacker.accuracy-10)*3-(target.dex-10)*4-(target.armor||0)*3;
+  if(target.shield)chance-=15;
+  if(attacker.classKey==="archer"&&weapon&&weapon.type==="bow")chance+=10;
+  if(location.feature.includes("-5% к шансу попадания"))chance-=5;
+  if(location.feature.includes("-20% к шансу попадания луком")&&weapon&&weapon.type==="bow")chance-=20;
+  if(target.classKey==="rogue"&&weapon&&(weapon.type==="bow"||weapon.type==="crossbow"||weapon.type==="gun"))chance-=10;
+  return clamp(Math.round(chance),5,95);
+}
+function calcDodgeChance(target,location){let chance=(target.dex-10)*3;if(target.classKey==="rogue")chance+=5;if(location.feature.includes("-10% уклонения"))chance-=10;return clamp(Math.round(chance),0,35);}
+function calcCritChance(attacker){return clamp(Math.round(attacker.crit*2),0,30);}
+function calcBlockChance(attacker){if(attacker.classKey!=="warrior"||!attacker.shield)return 0;return clamp(Math.round(20+(attacker.str-10)*2),0,50);}
+function calcDamage(attacker,weapon,crystal){let dmg=randInt(weapon.min,weapon.max)+Math.floor((attacker.str-10)*.5);if(crystal==="power")dmg=Math.floor(dmg*3);return Math.max(1,dmg);}
+
+// ═══════════════════════════════════════════════════
+//  COMPONENTS
+// ═══════════════════════════════════════════════════
+
+function Notification({notification}){
+  if(!notification)return null;
+  return (
+    <div style={{position:"fixed",top:20,right:20,background:notification.type==="success"?"#2d8a4e":"#8b0000",padding:"12px 20px",borderRadius:10,color:"white",zIndex:2000,animation:"fadeIn .3s ease"}}>
+      {notification.msg}
+    </div>
+  );
+}
+
+function LoginScreen({onLogin,onRegister,notification}){
+  const [mode,setMode]=useState("login");
+  const [loginName,setLoginName]=useState("");
+  const [loginPass,setLoginPass]=useState("");
+  const [regName,setRegName]=useState("");
+  const [regPass,setRegPass]=useState("");
+  const [regConfirm,setRegConfirm]=useState("");
+
+  return (
+    <div className="app-container">
+      <div className="login-screen">
+        <h1 className="login-title">🎮 RPG на чистых шансах</h1>
+        <p style={{color:"#888",textAlign:"center"}}>Supabase Edition v11 | Полный редизайн</p>
+        {mode==="login"?(
+          <div className="modal-content" style={{maxWidth:400}}>
+            <h3 style={{color:"#c9a227",marginBottom:16}}>Вход</h3>
+            <input className="input-field" placeholder="Имя аккаунта" value={loginName} onChange={e=>setLoginName(e.target.value)}/>
+            <input className="input-field" type="password" placeholder="Пароль" value={loginPass} onChange={e=>setLoginPass(e.target.value)}/>
+            <button className="create-btn" style={{width:"100%"}} onClick={()=>onLogin(loginName,loginPass)}>Войти</button>
+            <p style={{textAlign:"center",marginTop:12}}><span className="auth-toggle" onClick={()=>setMode("register")}>Создать новый аккаунт</span></p>
+          </div>
+        ):(
+          <div className="modal-content" style={{maxWidth:400}}>
+            <h3 style={{color:"#c9a227",marginBottom:16}}>Регистрация</h3>
+            <input className="input-field" placeholder="Имя аккаунта" value={regName} onChange={e=>setRegName(e.target.value)}/>
+            <input className="input-field" type="password" placeholder="Пароль" value={regPass} onChange={e=>setRegPass(e.target.value)}/>
+            <input className="input-field" type="password" placeholder="Повторите пароль" value={regConfirm} onChange={e=>setRegConfirm(e.target.value)}/>
+            <button className="create-btn" style={{width:"100%"}} onClick={()=>onRegister(regName,regPass,regConfirm)}>Создать аккаунт</button>
+            <p style={{textAlign:"center",marginTop:12}}><span className="auth-toggle" onClick={()=>setMode("login")}>Уже есть аккаунт? Войти</span></p>
+          </div>
+        )}
+      </div>
+      <Notification notification={notification}/>
+    </div>
+  );
+}
+
+function ClassSelect({account,onSelect,onExit}){
+  return (
+    <div className="app-container fade-in">
+      <h2 style={{color:"#c9a227",textAlign:"center",marginBottom:8}}>Выбор класса</h2>
+      <p style={{color:"#888",textAlign:"center",marginBottom:20}}>Аккаунт: {account.name}</p>
+      <div className="class-grid">
+        {Object.entries(CLASSES).map(([key,cls])=>{
+          const clsData = CLASSES[key];
+          return (
+            <div key={key} className="class-card" onClick={()=>onSelect(key)}>
+              <h4>{clsData.name}</h4>
+              <p>HP: {clsData.hp} | Сила: {clsData.str} | Ловк: {clsData.dex} | Инт: {clsData.int}</p>
+              <p>Точность: {clsData.accuracy} | Крит: {clsData.crit}%</p>
+              <p className="procon"><span className="plus">+ {clsData.plus}</span></p>
+              <p className="procon"><span className="minus">- {clsData.minus}</span></p>
+              <p style={{marginTop:6,fontSize:".75rem",color:"#c9a227"}}>{clsData.passive}</p>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{textAlign:"center",marginTop:20}}><button className="menu-btn" onClick={onExit}>← Выйти</button></div>
+    </div>
+  );
+}
+
+function BattleScreen({battleState,selectedLocation,selectedTarget,setSelectedTarget,onAttack,onMagic,onFlee,onInventory,onClaim,activeCrystal}){
+  const [showMagic,setShowMagic]=useState(false);
+  if(!battleState)return null;
+
+  if(battleState.victory){
+    return (
+      <div className="app-container fade-in">
+        <div className="battle-screen" style={{textAlign:"center"}}>
+          <h2 style={{color:"#c9a227"}}>🏆 Победа!</h2>
+          <p>Опыт: +{battleState.rewards.exp}</p><p>Золото: +{battleState.rewards.gold}</p>
+          {battleState.isBoss&&<p style={{color:"#2d8a4e"}}>⭐ Босс повержен! Полное восстановление HP/MP!</p>}
+          <div style={{margin:"16px 0"}}>
+            <h4 style={{color:"#8b2d8b"}}>Лут:</h4>
+            <div className="inventory-grid" style={{maxWidth:600,margin:"0 auto"}}>
+              {battleState.rewards.loot.map((item,i)=>(<div key={i} className={`inv-slot item-rarity-${item.rarity}`} title={item.name}><span>{item.icon||"📦"}</span><span className="item-name">{item.name}</span></div>))}
+              {battleState.rewards.loot.length===0&&<p style={{color:"#888"}}>Ничего не выпало</p>}
+            </div>
+          </div>
+          <button className="action-btn attack" onClick={onClaim}>Забрать награды</button>
+        </div>
+      </div>
+    );
+  }
+
+  if(battleState.defeat){
+    return (
+      <div className="app-container fade-in">
+        <div className="battle-screen" style={{textAlign:"center"}}>
+          <h2 style={{color:"#8b0000"}}>💀 Поражение</h2><p>Все пали в бою...</p>
+          <button className="action-btn" style={{background:"#555"}} onClick={()=>{window.location.reload();}}>Вернуться в деревню</button>
+        </div>
+      </div>
+    );
+  }
+
+  const loc = LOCATIONS.find(l=>l.id===selectedLocation);
+  const canAct = battleState.active && battleState.waitingForPlayer;
+
+  return (
+    <div className="app-container fade-in">
+      <div className="battle-screen">
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}>
+          <h3 style={{color:"#c9a227"}}>⚔️ Бой — {loc?.name}</h3>
+          <span style={{color:"#888"}}>Ход: {battleState.turn+1}</span>
+        </div>
+        <div className="battle-arena">
+          <div className="battle-side">
+            {battleState.players.map((p,i)=>{
+              const cls = CLASSES[p.classKey];
+              return (
+                <div key={p.id} className={`entity-card ${i===0?"active":""}`}>
+                  <h4 style={{color:"#4a90d9"}}>{p.name||(i===0?"Игрок":"Союзник")} {cls?`(${cls.name})`:""}</h4>
+                  <div className="hp-bar-bg"><div className="hp-bar-fill" style={{width:`${(p.currentHp/p.maxHp)*100}%`}}></div></div>
+                  <p style={{fontSize:".8rem"}}>HP: {p.currentHp}/{p.maxHp}</p>
+                  <div className="mana-bar-bg"><div className="mana-bar-fill" style={{width:`${(p.mana/p.maxMana)*100}%`}}></div></div>
+                  <p style={{fontSize:".8rem"}}>Мана: {p.mana}/{p.maxMana}</p>
+                </div>
+              );
+            })}
+          </div>
+          <div className="battle-vs">VS</div>
+          <div className="battle-side">
+            {battleState.enemies.map((e,i)=>{
+              const isDead = e.currentHp<=0;
+              return (
+                <div key={e.id} className="entity-card" style={{opacity:isDead?.5:1,borderColor:selectedTarget===i&&!isDead?"#c9a227":"#2a2a4a"}} onClick={()=>!isDead&&setSelectedTarget(i)}>
+                  <h4 style={{color:"#8b0000"}}>{e.name} {e.isBoss?"👑":""} {selectedTarget===i&&!isDead?"🎯":""}</h4>
+                  <div className="hp-bar-bg"><div className={`hp-bar-fill ${e.currentHp/e.maxHp<.3?"low":""}`} style={{width:`${(e.currentHp/e.maxHp)*100}%`}}></div></div>
+                  <p style={{fontSize:".8rem"}}>HP: {e.currentHp}/{e.maxHp} | Броня: {e.armor}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="battle-log">
+          {battleState.log.slice(-20).map((entry,i)=>(<div key={i} className={`log-${entry.type}`}>» {entry.msg}</div>))}
+          {battleState.log.length===0&&<div style={{color:"#555"}}>Бой начался!</div>}
+        </div>
+        <div className="action-bar">
+          <button className="action-btn attack" onClick={()=>onAttack(selectedTarget,false,null)} disabled={!canAct||battleState.enemies[selectedTarget]?.currentHp<=0}>
+            {battleState.players[0]?.classKey==="archer"?"🏹 Выстрел (всех)":"⚔️ Атаковать"}
+          </button>
+          <button className="action-btn magic" onClick={()=>setShowMagic(!showMagic)} disabled={!canAct}>🔮 Магия</button>
+          <button className="action-btn inventory" onClick={onInventory} disabled={!battleState.active}>🎒 Инвентарь</button>
+          <button className="action-btn flee" onClick={onFlee} disabled={!canAct}>🏃 Бежать (50%)</button>
+        </div>
+        {showMagic&&(
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12,justifyContent:"center"}}>
+            {MAGIC_SPELLS.map(spell=>(<button key={spell.name} className="menu-btn" onClick={()=>{onAttack(selectedTarget,true,spell);setShowMagic(false);}}>{spell.name} ({spell.mana} маны)</button>))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TalentTree({account,onUpdate,onBack}){
+  return (
+    <div className="app-container fade-in">
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+        <h2 style={{color:"#c9a227"}}>🔷 Дерево талантов</h2>
+        <p>Очков: {account.talent_points||0} | Золота: {account.gold}</p>
+      </div>
+      <div className="hex-tree-wrapper">
+        <svg className="hex-svg" viewBox="0 0 500 420" preserveAspectRatio="xMidYMid meet">
+          {HEX_CONNECTIONS.map(([from,to],i)=>{
+            const n1=HEX_NODES.find(n=>n.id===from);const n2=HEX_NODES.find(n=>n.id===to);if(!n1||!n2)return null;
+            const x1=n1.col*85+40,y1=n1.row*90+45,x2=n2.col*85+40,y2=n2.row*90+45;
+            const isActive=(account.unlocked_talents||[]).includes(from)&&(account.unlocked_talents||[]).includes(to);
+            return(<line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={isActive?"#c9a227":"#3a3a5a"} strokeWidth={isActive?3:1.5} strokeDasharray={isActive?"0":"4,4"} opacity={isActive?1:.5}/>);
+          })}
+        </svg>
+        {[0,1,2,3,4].map(row=>{
+          const rowNodes = HEX_NODES.filter(n=>n.row===row);
+          return (
+            <div key={row} className="hex-row">
+              {rowNodes.map(node=>{
+                const unlocked=(account.unlocked_talents||[]).includes(node.id);
+                const neighbors=HEX_CONNECTIONS.filter(([a,b])=>a===node.id||b===node.id).map(([a,b])=>a===node.id?b:a);
+                const available=node.id===0||neighbors.some(nid=>(account.unlocked_talents||[]).includes(nid));
+                let cls="hex-node "+node.type;if(unlocked)cls+=" unlocked";else if(available)cls+=" available";
+                return (
+                  <div key={node.id} className={cls} onClick={()=>{
+                    if(unlocked)return;
+                    if(!available){/* silently ignore or show toast via parent */return;}
+                    if((account.talent_points||0)<node.cost){/* show toast via parent */return;}
+                    onUpdate(a=>({...a,unlocked_talents:[...(a.unlocked_talents||[]),node.id],talent_points:a.talent_points-node.cost}));
+                  }}>
+                    <div className="hex-tooltip"><strong style={{color:"#c9a227"}}>{node.name}</strong><br/><span style={{color:"#4a90d9"}}>{node.effect}</span><br/><span style={{color:"#888"}}>{node.desc}</span><br/><span style={{color:"#2d8a4e"}}>Стоимость: {node.cost} очк.</span></div>
+                    <div>{node.name}</div><div style={{fontSize:".55rem",marginTop:2,opacity:.8}}>{node.cost}очк</div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{textAlign:"center",marginTop:16}}>
+        <button className="menu-btn" onClick={()=>{
+          if(account.gold<500){/* toast */return;}
+          onUpdate(a=>({...a,gold:a.gold-500,unlocked_talents:[0],talent_points:a.level-1}));
+        }}>Сбросить за 500 золота</button>
+      </div>
+      <div style={{textAlign:"center",marginTop:12}}><button className="menu-btn" onClick={onBack}>← Назад</button></div>
+    </div>
+  );
+}
+
+function InventoryScreen({account,onUse,onEquip,onBack}){
+  const [filterName,setFilterName]=useState("");
+  const [filterRarity,setFilterRarity]=useState("all");
+  const [filterType,setFilterType]=useState("all");
+
+  const filtered=(account.inventory||[]).filter(item=>{
+    if(filterName&&!item.name.toLowerCase().includes(filterName.toLowerCase()))return false;
+    if(filterRarity!=="all"&&item.rarity!==filterRarity)return false;
+    if(filterType!=="all"&&item.type!==filterType)return false;
+    return true;
+  });
+
+  return (
+    <div className="app-container fade-in">
+      <h2 style={{color:"#c9a227",marginBottom:12}}>🎒 Инвентарь ({(account.inventory||[]).length} слотов)</h2>
+      <div className="filter-bar">
+        <input className="input-field" style={{marginBottom:0,flex:1}} placeholder="Поиск по названию..." value={filterName} onChange={e=>setFilterName(e.target.value)}/>
+        <select value={filterRarity} onChange={e=>setFilterRarity(e.target.value)}><option value="all">Все редкости</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option></select>
+        <select value={filterType} onChange={e=>setFilterType(e.target.value)}><option value="all">Все типы</option><option value="weapon">Оружие</option><option value="armor">Броня</option><option value="shield">Щит</option><option value="potion">Зелья</option><option value="material">Материалы</option><option value="shard">Осколки</option><option value="crystal">Кристаллы</option></select>
+      </div>
+      <div className="inventory-grid">
+        {filtered.map((item,i)=>{
+          const isEquipped = (account.equipment||{}).weapon===item.id || (account.equipment||{}).armor===item.id || (account.equipment||{}).shield===item.id;
+          return (
+            <div key={item.id||i} className={`inv-slot item-rarity-${item.rarity}`} title={item.name} onClick={()=>onUse(item)}>
+              <span style={{fontSize:"1.4rem"}}>{item.icon||"📦"}</span>
+              <span className="item-name">{item.name}</span>
+              {(item.count||1)>1&&<span className="item-count">{item.count}</span>}
+              {isEquipped&&<span style={{fontSize:".5rem",color:"#4a90d9"}}>⚔️ Экип</span>}
+            </div>
+          );
+        })}
+        {filtered.length===0&&<p style={{color:"#888",gridColumn:"1/-1",textAlign:"center"}}>Ничего не найдено</p>}
+      </div>
+      <div style={{textAlign:"center",marginTop:16}}><button className="menu-btn" onClick={onBack}>← Назад</button></div>
+    </div>
+  );
+}
+
+function AdminPanel({currentAccount,allAccounts,promocodes,onCreatePromo,onDeletePromo,onUpdateAny,onReset,onBack,notification,setNotification}){
+  const [promoForm,setPromoForm]=useState({code:"",type:"gold",value:100,activations:10,expires:"",durationHours:"",durationMinutes:""});
+  const [showEdit,setShowEdit]=useState(false);
+  const [editAcc,setEditAcc]=useState(null);
+  const [editForm,setEditForm]=useState({});
+  const [itemForm,setItemForm]=useState({action:"give",itemName:ITEMS[0].name,rarity:"common",count:1});
+
+  if(!currentAccount.is_admin)return <div className="app-container"><button className="menu-btn" onClick={onBack}>← Назад</button></div>;
+
+  return (
+    <div className="app-container fade-in">
+      <h2 style={{color:"#c9a227"}}>⚙️ Админ-панель</h2>
+      <p style={{color:"#888",marginBottom:16}}>Аккаунт: {currentAccount.name}</p>
+      <div className="modal-content" style={{maxWidth:600,margin:"0 auto 20px"}}>
+        <h3 style={{color:"#4a90d9",marginBottom:12}}>Создать промокод</h3>
+        <div className="promo-input-group"><input className="input-field" placeholder="Код" value={promoForm.code} onChange={e=>setPromoForm({...promoForm,code:e.target.value.toUpperCase()})}/><button className="menu-btn" onClick={()=>setPromoForm({...promoForm,code:Math.random().toString(36).substr(2,12).toUpperCase()})}>Сгенерировать</button></div>
+        <select className="input-field" value={promoForm.type} onChange={e=>setPromoForm({...promoForm,type:e.target.value})}><option value="gold">Золото</option><option value="experience">Опыт</option><option value="points">Очки прокачки</option><option value="item">Предмет</option><option value="case">Кейс</option></select>
+        {promoForm.type==="case"&&(<select className="input-field" value={promoForm.caseId||""} onChange={e=>setPromoForm({...promoForm,caseId:e.target.value})}><option value="">Выберите кейс</option>{CASES.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>)}
+        {promoForm.type==="item"&&(<><select className="input-field" value={promoForm.itemName||""} onChange={e=>setPromoForm({...promoForm,itemName:e.target.value})}><option value="">Выберите предмет</option>{ITEMS.map(i=><option key={i.name} value={i.name}>{i.icon} {i.name}</option>)}</select><select className="input-field" value={promoForm.itemRarity||"common"} onChange={e=>setPromoForm({...promoForm,itemRarity:e.target.value})}><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option></select></>)}
+        <input className="input-field" type="number" placeholder="Значение" value={promoForm.value} onChange={e=>setPromoForm({...promoForm,value:Number(e.target.value)})}/>
+        <input className="input-field" type="number" placeholder="Активации" value={promoForm.activations} onChange={e=>setPromoForm({...promoForm,activations:Number(e.target.value)})}/>
+        <input className="input-field" type="datetime-local" placeholder="Срок действия" value={promoForm.expires} onChange={e=>setPromoForm({...promoForm,expires:e.target.value})}/>
+        <input className="input-field" type="number" placeholder="Часы действия" value={promoForm.durationHours} onChange={e=>setPromoForm({...promoForm,durationHours:e.target.value})}/>
+        <input className="input-field" type="number" placeholder="Минуты действия" value={promoForm.durationMinutes} onChange={e=>setPromoForm({...promoForm,durationMinutes:e.target.value})}/>
+        <button className="create-btn" style={{width:"100%",marginTop:8}} onClick={()=>{if(!promoForm.code){setNotification({msg:"Введите код!",type:"error"});return;}onCreatePromo(promoForm);setNotification({msg:"Промокод создан!",type:"success"});setPromoForm({code:"",type:"gold",value:100,activations:10,expires:"",durationHours:"",durationMinutes:""});}}>Создать</button>
+      </div>
+      <h3 style={{color:"#c9a227",marginTop:20}}>📋 Список промокодов</h3>
+      <div style={{overflowX:"auto"}}>
+        <table className="admin-table"><thead><tr><th>Код</th><th>Тип</th><th>Значение</th><th>Осталось</th><th>Срок</th><th></th></tr></thead>
+          <tbody>{promocodes.map(p=>(<tr key={p.id}><td style={{color:"#c9a227"}}>{p.code}</td><td>{p.type}</td><td>{p.value}{p.case_id?` (${p.case_id})`:""}</td><td>{p.activations_left}</td><td>{p.expires?new Date(p.expires).toLocaleString():"—"}</td><td><button className="menu-btn danger" onClick={()=>onDeletePromo(p.id)}>🗑️</button></td></tr>))}{promocodes.length===0&&<tr><td colSpan={6} style={{textAlign:"center",padding:16,color:"#888"}}>Нет промокодов</td></tr>}</tbody>
+        </table>
+      </div>
+      <h3 style={{color:"#c9a227",marginTop:20}}>👥 Игроки</h3>
+      <div style={{overflowX:"auto"}}>
+        <table className="admin-table"><thead><tr><th>Имя</th><th>Ур</th><th>Золото</th><th>Опыт</th><th>Очки</th><th>Прив</th><th>Админ</th><th></th></tr></thead>
+          <tbody>{allAccounts.map(acc=>(<tr key={acc.id}><td>{acc.name}</td><td>{acc.level}</td><td>{acc.gold}</td><td>{acc.experience}</td><td>{acc.talent_points}</td><td>{acc.privilege||"—"}</td><td>{acc.is_admin?"✅":"❌"}</td><td><button className="menu-btn" onClick={()=>{setEditAcc(acc);setEditForm({name:acc.name,level:acc.level,experience:acc.experience,gold:acc.gold,talent_points:acc.talent_points,max_location:acc.max_location,privilege:acc.privilege||"",is_admin:acc.is_admin,classKey:acc.character?.classKey||""});setItemForm({action:"give",itemName:ITEMS[0].name,rarity:"common",count:1});setShowEdit(true);}}>✏️</button><button className="menu-btn danger" style={{marginLeft:4}} onClick={()=>onReset(acc.id)}>🔄 Обнулить</button></td></tr>))}</tbody>
+        </table>
+      </div>
+      {showEdit&&editAcc&&(
+        <div className="modal-overlay" onClick={()=>setShowEdit(false)}>
+          <div className="modal-content wide" onClick={e=>e.stopPropagation()}>
+            <h3>Редактировать: {editAcc.name}</h3>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <input className="input-field" placeholder="Имя" value={editForm.name} onChange={e=>setEditForm({...editForm,name:e.target.value})}/>
+              <input className="input-field" type="number" placeholder="Уровень" value={editForm.level} onChange={e=>setEditForm({...editForm,level:Number(e.target.value)})}/>
+              <input className="input-field" type="number" placeholder="Опыт" value={editForm.experience} onChange={e=>setEditForm({...editForm,experience:Number(e.target.value)})}/>
+              <input className="input-field" type="number" placeholder="Золото" value={editForm.gold} onChange={e=>setEditForm({...editForm,gold:Number(e.target.value)})}/>
+              <input className="input-field" type="number" placeholder="Очки" value={editForm.talent_points} onChange={e=>setEditForm({...editForm,talent_points:Number(e.target.value)})}/>
+              <input className="input-field" type="number" placeholder="Макс локация" value={editForm.max_location} onChange={e=>setEditForm({...editForm,max_location:Number(e.target.value)})}/>
+              <select className="input-field" value={editForm.privilege} onChange={e=>setEditForm({...editForm,privilege:e.target.value})}><option value="">Нет</option><option value="sponsor">SPONSOR</option><option value="moderator">MODERATOR</option><option value="hero">HERO</option><option value="imperator">IMPERATOR</option><option value="fakeadmin">ADMIN</option></select>
+              <select className="input-field" value={editForm.classKey} onChange={e=>setEditForm({...editForm,classKey:e.target.value})}><option value="">Без класса</option>{Object.keys(CLASSES).map(k=><option key={k} value={k}>{CLASSES[k].name}</option>)}</select>
+            </div>
+            <label style={{display:"flex",alignItems:"center",gap:8,marginBottom:12,color:"#aaa",marginTop:8}}><input type="checkbox" checked={editForm.is_admin} onChange={e=>setEditForm({...editForm,is_admin:e.target.checked})}/>Администратор</label>
+            <h4 style={{color:"#c9a227",marginTop:12,marginBottom:8}}>📦 Управление предметами</h4>
+            <div style={{display:"flex",gap:8,marginBottom:12}}>
+              <select className="input-field" style={{flex:1}} value={itemForm.action} onChange={e=>setItemForm({...itemForm,action:e.target.value})}><option value="give">Выдать</option><option value="remove">Забрать</option></select>
+              <select className="input-field" style={{flex:2}} value={itemForm.itemName} onChange={e=>setItemForm({...itemForm,itemName:e.target.value})}>{ITEMS.map(i=><option key={i.name} value={i.name}>{i.icon} {i.name}</option>)}</select>
+              <select className="input-field" style={{flex:1}} value={itemForm.rarity} onChange={e=>setItemForm({...itemForm,rarity:e.target.value})}><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option></select>
+              <input className="input-field" style={{width:80}} type="number" placeholder="Кол-во" value={itemForm.count} onChange={e=>setItemForm({...itemForm,count:Number(e.target.value)})}/>
+            </div>
+            <button className="menu-btn success" style={{width:"100%",marginBottom:12}} onClick={()=>{
+              const item=ITEMS.find(i=>i.name===itemForm.itemName);if(!item)return;
+              onUpdateAny(editAcc.id,a=>{let inv=[...a.inventory];if(itemForm.action==="give"){for(let i=0;i<itemForm.count;i++){inv=addItemToInventory({inventory:inv},{...item,rarity:itemForm.rarity}).inventory;}}else{for(let i=0;i<itemForm.count;i++){const idx=inv.findIndex(it=>it.name===item.name);if(idx!==-1)inv.splice(idx,1);}}return{...a,inventory:inv};});
+              setNotification({msg:itemForm.action==="give"?"Предметы выданы!":"Предметы забраны!",type:"success"});
+            }}>{itemForm.action==="give"?"📥 Выдать предметы":"📤 Забрать предметы"}</button>
+            <button className="create-btn" style={{width:"100%"}} onClick={()=>{
+              const cls=editForm.classKey?CLASSES[editForm.classKey]:null;
+              onUpdateAny(editAcc.id,a=>({...a,name:editForm.name,level:editForm.level,experience:editForm.experience,gold:editForm.gold,talent_points:editForm.talent_points,max_location:editForm.max_location,privilege:editForm.privilege||null,is_admin:editForm.is_admin,character:cls?{classKey:editForm.classKey,...cls,currentHp:cls.hp,maxHp:cls.hp,mana:30+cls.int*2,maxMana:30+cls.int*2}:a.character}));
+              setNotification({msg:"Аккаунт обновлён!",type:"success"});setShowEdit(false);
+            }}>💾 Сохранить изменения</button>
+          </div>
+        </div>
+      )}
+      <div style={{textAlign:"center",marginTop:20}}><button className="menu-btn" onClick={onBack}>← Назад в игру</button></div>
+      <Notification notification={notification}/>
+    </div>
+  );
+}
+
+function TopsScreen({allAccounts,onBack}){
+  const byGold=[...allAccounts].sort((a,b)=>(b.gold||0)-(a.gold||0)).slice(0,10);
+  const byCrystals=[...allAccounts].map(a=>{
+    const c=(a.inventory||[]).filter(i=>i.type==="crystal").reduce((sum,i)=>sum+(i.count||1),0)||0;
+    return{...a,crystalCount:c};
+  }).sort((a,b)=>b.crystalCount-a.crystalCount).slice(0,10);
+  return (
+    <div className="app-container fade-in">
+      <h2 style={{color:"#c9a227",marginBottom:16}}>🏆 Топы игроков</h2>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+        <div className="craft-panel">
+          <h4>💰 По балансу (золото)</h4>
+          <table className="leaderboard-table"><thead><tr><th>#</th><th>Игрок</th><th>Золото</th></tr></thead>
+            <tbody>{byGold.map((a,i)=>(<tr key={a.id}><td>{i+1}</td><td>{a.name} {a.privilege?`[${PRIVILEGES[a.privilege].name}]`:""}</td><td>{a.gold||0}</td></tr>))}</tbody>
+          </table>
+        </div>
+        <div className="craft-panel">
+          <h4>💎 По кристаллам</h4>
+          <table className="leaderboard-table"><thead><tr><th>#</th><th>Игрок</th><th>Кристаллы</th></tr></thead>
+            <tbody>{byCrystals.map((a,i)=>(<tr key={a.id}><td>{i+1}</td><td>{a.name} {a.privilege?`[${PRIVILEGES[a.privilege].name}]`:""}</td><td>{a.crystalCount}</td></tr>))}</tbody>
+          </table>
+        </div>
+      </div>
+      <div style={{textAlign:"center",marginTop:20}}><button className="menu-btn" onClick={onBack}>← Назад</button></div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════
+//  MAIN APP
+// ═══════════════════════════════════════════════════
+
+function App(){
+  const [screen,setScreen]=useState("login");
+  const [currentAccount,setCurrentAccount]=useState(null);
+  const [allAccounts,setAllAccounts]=useState([]);
+  const [globalChat,setGlobalChat]=useState([]);
+  const [globalPromocodes,setGlobalPromocodes]=useState([]);
+  const [tradeRequests,setTradeRequests]=useState([]);
+  const [battleState,setBattleState]=useState(null);
+  const [selectedLocation,setSelectedLocation]=useState(1);
+  const [selectedTarget,setSelectedTarget]=useState(0);
+  const [showEnemySelect,setShowEnemySelect]=useState(false);
+  const [pendingBoss,setPendingBoss]=useState(false);
+  const [notification,setNotification]=useState(null);
+  const [isFullscreen,setIsFullscreen]=useState(false);
+  const [apiReady,setApiReady]=useState(false);
+  const [activeCrystal,setActiveCrystal]=useState(null);
+  const [showPromoModal,setShowPromoModal]=useState(false);
+  const [showChat,setShowChat]=useState(false);
+  const [showTradeModal,setShowTradeModal]=useState(false);
+  const [showKitModal,setShowKitModal]=useState(false);
+  const [showCaseModal,setShowCaseModal]=useState(false);
+  const [showCraft,setShowCraft]=useState(false);
+  const [showModMenu,setShowModMenu]=useState(false);
+  const [showEquipModal,setShowEquipModal]=useState(false);
+  const [equipItemId,setEquipItemId]=useState(null);
+  const [trollOverlay,setTrollOverlay]=useState(null);
+  const [activeAnnounce,setActiveAnnounce]=useState(null);
+  const [chatMsg,setChatMsg]=useState("");
+  const [tradeTarget,setTradeTarget]=useState(null);
+  const [tradeOffer,setTradeOffer]=useState({gold:0,exp:0,points:0,items:[]});
+  const [tradeRequest,setTradeRequest]=useState({gold:0,exp:0,points:0,items:[]});
+  const [modTarget,setModTarget]=useState(null);
+  const [modAction,setModAction]=useState("");
+  const [modDuration,setModDuration]=useState(10);
+  const [modMessage,setModMessage]=useState("");
+  const [modLocation,setModLocation]=useState(1);
+
+  useEffect(()=>{if(notification){const t=setTimeout(()=>setNotification(null),3000);return()=>clearTimeout(t);}},[notification]);
+  useEffect(()=>{const handler=()=>setIsFullscreen(!!document.fullscreenElement);document.addEventListener("fullscreenchange",handler);return()=>document.removeEventListener("fullscreenchange",handler);},[]);
+  useEffect(()=>{api.select('accounts','select=id&limit=1').then(()=>setApiReady(true)).catch(()=>setApiReady(false));},[]);
+
+  useEffect(()=>{
+    if(!currentAccount||!apiReady)return;
+    const sync=async()=>{
+      try{
+        const chat=await api.select('global_chat','select=*&order=time.desc&limit=50');
+        if(chat)setGlobalChat(chat.reverse());
+        const ann=await api.select('announcements','select=*&order=time.desc&limit=1');
+        if(ann&&ann[0]){const last=ann[0];if(Date.now()-last.time<30000){setActiveAnnounce(last);setTimeout(()=>setActiveAnnounce(null),10000);}}
+        const trades=await api.select('trade_requests',`or=(from_id.eq.${currentAccount.id},to_id.eq.${currentAccount.id})&status=eq.pending`);
+        if(trades)setTradeRequests(trades);
+        const promos=await api.select('global_promocodes');
+        if(promos)setGlobalPromocodes(promos);
+        const all=await api.select('accounts');
+        if(all)setAllAccounts(all);
+        const ban=await api.select('banned_users',`account_id=eq.${currentAccount.id}&limit=1`).catch(()=>[]);
+        if(ban[0]&&Date.now()<ban[0].until){setNotification({msg:`ВЫ ЗАБАНЕНЫ! ${Math.ceil((ban[0].until-Date.now())/60000)} мин.`,type:"error"});setCurrentAccount(null);setScreen("login");}
+        const kick=await api.select('kicked_users',`account_id=eq.${currentAccount.id}&limit=1`).catch(()=>[]);
+        if(kick[0]&&Date.now()<kick[0].until){setNotification({msg:`Вы кикнуты! ${Math.ceil((kick[0].until-Date.now())/60000)} мин.`,type:"error"});setCurrentAccount(null);setScreen("login");}
+      }catch(e){console.error('sync error',e);}
+    };
+    sync();const iv=setInterval(sync,3000);return()=>clearInterval(iv);
+  },[currentAccount?.id,apiReady]);
+
+  const toggleFullscreen=useCallback(()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen().catch(()=>{});}else{document.exitFullscreen().catch(()=>{});}},[]);
+
+  const updateAccount=useCallback(async(updater)=>{
+    const updated=updater(currentAccount);
+    setCurrentAccount(updated);
+    try{
+      await api.update('accounts',updated.id,{
+        name:updated.name,is_admin:updated.is_admin,privilege:updated.privilege,last_kit_claim:updated.last_kit_claim,
+        character:updated.character,level:updated.level,experience:updated.experience,talent_points:updated.talent_points,
+        unlocked_talents:updated.unlocked_talents,used_promocodes:updated.used_promocodes,gold:updated.gold,
+        current_location:updated.current_location,max_location:updated.max_location,mana:updated.mana,max_mana:updated.max_mana,
+        current_hp:updated.current_hp,max_hp:updated.max_hp,equipment:updated.equipment,inventory:updated.inventory
+      });
+      const all=await api.select('accounts');if(all)setAllAccounts(all);
+    }catch(e){console.error(e);}
+  },[currentAccount]);
+
+  const updateAnyAccount=useCallback(async(id,updater)=>{
+    const acc=allAccounts.find(a=>a.id===id);if(!acc)return;
+    const updated=updater(acc);
+    try{
+      await api.update('accounts',updated.id,{
+        name:updated.name,is_admin:updated.is_admin,privilege:updated.privilege,last_kit_claim:updated.last_kit_claim,
+        character:updated.character,level:updated.level,experience:updated.experience,talent_points:updated.talent_points,
+        unlocked_talents:updated.unlocked_talents,used_promocodes:updated.used_promocodes,gold:updated.gold,
+        current_location:updated.current_location,max_location:updated.max_location,mana:updated.mana,max_mana:updated.max_mana,
+        current_hp:updated.current_hp,max_hp:updated.max_hp,equipment:updated.equipment,inventory:updated.inventory
+      });
+      const all=await api.select('accounts');if(all)setAllAccounts(all);
+      if(currentAccount&&currentAccount.id===id)setCurrentAccount(updated);
+    }catch(e){console.error(e);}
+  },[allAccounts,currentAccount]);
+
+  const addChatMessage=useCallback(async(sender,msg,privilege)=>{
+    try{
+      const mut=await api.select('muted_users',`account_id=eq.${currentAccount.id}&limit=1`).catch(()=>[]);
+      if(mut[0]&&Date.now()<mut[0].until){setNotification({msg:"Вы в муте!",type:"error"});return;}
+      await api.insert('global_chat',{sender,msg,privilege,time:Date.now()});
+      const chat=await api.select('global_chat','select=*&order=time.desc&limit=50');if(chat)setGlobalChat(chat.reverse());
+    }catch(e){console.error(e);}
+  },[currentAccount]);
+
+  const login=useCallback(async(name,password)=>{
+    try{
+      const data=await api.select('accounts',`name=eq.${encodeURIComponent(name)}&limit=1`);
+      if(!data||!data[0]){setNotification({msg:"Аккаунт не найден!",type:"error"});return;}
+      const acc=data[0];
+      if(acc.password!==password){setNotification({msg:"Неверный пароль!",type:"error"});return;}
+      const ban=await api.select('banned_users',`account_id=eq.${acc.id}&limit=1`).catch(()=>[]);
+      if(ban[0]&&Date.now()<ban[0].until){setNotification({msg:`АККАУНТ ЗАБЛОКИРОВАН! ${Math.ceil((ban[0].until-Date.now())/60000)} мин.`,type:"error"});return;}
+      const kick=await api.select('kicked_users',`account_id=eq.${acc.id}&limit=1`).catch(()=>[]);
+      if(kick[0]&&Date.now()<kick[0].until){setNotification({msg:`Вы кикнуты! ${Math.ceil((kick[0].until-Date.now())/60000)} мин.`,type:"error"});return;}
+      setCurrentAccount(acc);
+      if(!acc.character)setScreen("classSelect");else setScreen("game");
+    }catch(e){setNotification({msg:"Ошибка соединения!",type:"error"});}
+  },[]);
+
+  const register=useCallback(async(name,password,confirm)=>{
+    if(!name||!password){setNotification({msg:"Заполните все поля!",type:"error"});return;}
+    if(password!==confirm){setNotification({msg:"Пароли не совпадают!",type:"error"});return;}
+    try{
+      const exist=await api.select('accounts',`name=eq.${encodeURIComponent(name)}&limit=1`);
+      if(exist&&exist[0]){setNotification({msg:"Имя уже занято!",type:"error"});return;}
+      const id=generateId();
+      const account={id,name,password,is_admin:false,privilege:null,last_kit_claim:0,created_at:Date.now(),character:null,level:1,experience:0,talent_points:0,unlocked_talents:[0],used_promocodes:[],pvp_rating:1000,gold:0,current_location:1,max_location:1,mana:0,max_mana:0,current_hp:0,max_hp:0,equipment:{weapon:null,armor:null,shield:null},inventory:[]};
+      await api.insert('accounts',account);
+      setCurrentAccount(account);setAllAccounts(prev=>[...prev,account]);setScreen("classSelect");
+      setNotification({msg:"Аккаунт создан!",type:"success"});
+    }catch(e){setNotification({msg:"Ошибка регистрации!",type:"error"});}
+  },[]);
+
+  const resetAccount=useCallback(async(id)=>{
+    if(!window.confirm("Обнулить аккаунт?"))return;
+    try{
+      await api.update('accounts',id,{character:null,inventory:[],equipment:{weapon:null,armor:null,shield:null},level:1,experience:0,talent_points:0,unlocked_talents:[0],used_promocodes:[],gold:0,max_location:1,current_location:1,mana:0,max_mana:0,current_hp:0,max_hp:0,privilege:null,last_kit_claim:0});
+      const all=await api.select('accounts');if(all)setAllAccounts(all);
+      if(currentAccount?.id===id){const fresh=all?.find(a=>a.id===id);if(fresh)setCurrentAccount(fresh);}
+      setNotification({msg:"Аккаунт обнулён!",type:"success"});
+    }catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount]);
+
+  const selectClass=useCallback(async(classKey)=>{
+    const cls=CLASSES[classKey];const maxMana=30+cls.int*2;
+    const updated={...currentAccount,character:{classKey,...cls,currentHp:cls.hp,maxHp:cls.hp,mana:maxMana,maxMana},currentHp:cls.hp,maxHp:cls.hp,mana:maxMana,maxMana};
+    setCurrentAccount(updated);
+    try{
+      await api.update('accounts',updated.id,{character:updated.character,current_hp:updated.current_hp,max_hp:updated.max_hp,mana:updated.mana,max_mana:updated.max_mana});
+      setScreen("game");setNotification({msg:`Класс ${cls.name} выбран!`,type:"success"});
+    }catch(e){setNotification({msg:"Ошибка сохранения!",type:"error"});}
+  },[currentAccount]);
+
+  const activatePromo=useCallback(async(code)=>{
+    if(!currentAccount)return;
+    const upper=code.trim().toUpperCase();
+    if(upper==="ADMINPANEL7771813"){
+      await updateAccount(a=>({...a,is_admin:true}));
+      setNotification({msg:"Админ-доступ разблокирован!",type:"success"});setShowPromoModal(false);return;
+    }
+    const promo=globalPromocodes.find(p=>p.code===upper);
+    if(!promo){setNotification({msg:"Промокод не найден!",type:"error"});return;}
+    if(isPromoExpired(promo)){setNotification({msg:"Промокод просрочен!",type:"error"});return;}
+    if(promo.activations_left<=0){setNotification({msg:"Активации закончились!",type:"error"});return;}
+    if((currentAccount.used_promocodes||[]).includes(upper)){setNotification({msg:"Уже использован!",type:"error"});return;}
+    let next={...currentAccount,used_promocodes:[...(currentAccount.used_promocodes||[]),upper]};
+    if(promo.type==="gold")next.gold=(next.gold||0)+promo.value;
+    if(promo.type==="experience")next.experience=(next.experience||0)+promo.value;
+    if(promo.type==="points")next.talent_points=(next.talent_points||0)+promo.value;
+    if(promo.type==="item"){const item=ITEMS.find(i=>i.name===promo.item_name);if(item)next=addItemToInventory(next,item,1);}
+    if(promo.type==="case"){const c=CASES.find(x=>x.id===promo.case_id);if(c)next=addItemToInventory(next,{name:c.name,rarity:"epic",type:"case",id:generateId(),caseId:c.id,icon:c.icon},1);}
+    setCurrentAccount(next);
+    try{
+      await api.update('accounts',next.id,{used_promocodes:next.used_promocodes,gold:next.gold,experience:next.experience,talent_points:next.talent_points,inventory:next.inventory});
+      await api.update('global_promocodes',promo.id,{activations_left:promo.activations_left-1});
+      const promos=await api.select('global_promocodes');if(promos)setGlobalPromocodes(promos);
+      setNotification({msg:"Промокод активирован!",type:"success"});setShowPromoModal(false);
+    }catch(e){setNotification({msg:"Ошибка активации!",type:"error"});}
+  },[currentAccount,globalPromocodes,updateAccount]);
+
+  const createPromo=useCallback(async(data)=>{
+    try{
+      await api.insert('global_promocodes',{id:generateId(),...data,activations_left:data.activations,created_at:Date.now()});
+      const promos=await api.select('global_promocodes');if(promos)setGlobalPromocodes(promos);
+    }catch(e){setNotification({msg:"Ошибка создания!",type:"error"});}
+  },[]);
+
+  const deletePromo=useCallback(async(id)=>{
+    try{await api.delete('global_promocodes',id);const promos=await api.select('global_promocodes');if(promos)setGlobalPromocodes(promos);}
+    catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[]);
+
+  const openCase=useCallback(async(caseId)=>{
+    const caseData=CASES.find(c=>c.id===caseId);if(!caseData)return;
+    let result="";
+    if(caseId==="items"){const r=rollD100();let rarity="common";if(r<=1)rarity="legendary";else if(r<=5)rarity="epic";else if(r<=15)rarity="rare";else if(r<=40)rarity="uncommon";const item=ITEMS[randInt(0,ITEMS.length-1)];const updated=addItemToInventory(currentAccount,{...item,rarity});setCurrentAccount(updated);await api.update('accounts',updated.id,{inventory:updated.inventory});result=`${item.icon} ${item.name} (${rarity})`;}
+    else if(caseId==="gold"){const gold=randInt(50,200);const updated={...currentAccount,gold:currentAccount.gold+gold};setCurrentAccount(updated);await api.update('accounts',updated.id,{gold:updated.gold});result=`${gold} золота`;}
+    else if(caseId==="exp"){const exp=randInt(50,150);const updated={...currentAccount,experience:currentAccount.experience+exp};setCurrentAccount(updated);await api.update('accounts',updated.id,{experience:updated.experience});result=`${exp} опыта`;}
+    else if(caseId==="privilege"){const r=rollD100();let priv=null;if(r<=5)priv="imperator";else if(r<=15)priv="hero";else if(r<=30)priv="sponsor";else if(r<=35)priv="moderator";if(priv){const updated={...currentAccount,privilege:priv};setCurrentAccount(updated);await api.update('accounts',updated.id,{privilege:priv});result=`Привилегия ${PRIVILEGES[priv].name}!`;}else{result="Ничего... (65% шанс)";}}
+    setNotification({msg:`Кейс открыт: ${result}`,type:"success"});
+  },[currentAccount]);
+
+  const claimKit=useCallback(async()=>{
+    if(!currentAccount.privilege||currentAccount.privilege==="fakeadmin"){setNotification({msg:"У вас нет привилегии!",type:"error"});return;}
+    const now=Date.now();const last=currentAccount.last_kit_claim||0;const dayMs=24*60*60*1000;
+    if(now-last<dayMs){const h=Math.ceil((dayMs-(now-last))/(60*60*1000));setNotification({msg:`Кит через ${h}ч`,type:"error"});return;}
+    const priv=PRIVILEGES[currentAccount.privilege];
+    const updated={...currentAccount,experience:currentAccount.experience+priv.kitExp,gold:currentAccount.gold+priv.kitGold,last_kit_claim:now};
+    setCurrentAccount(updated);
+    await api.update('accounts',updated.id,{experience:updated.experience,gold:updated.gold,last_kit_claim:updated.last_kit_claim});
+    setNotification({msg:`Кит ${priv.name}: +${priv.kitExp} опыта, +${priv.kitGold} золота!`,type:"success"});
+  },[currentAccount]);
+
+  const modKick=useCallback(async(targetId)=>{
+    try{await api.req('POST','kicked_users',{account_id:targetId,until:Date.now()+60000,by_account:currentAccount.id},'on_conflict=account_id');
+    if(currentAccount.id===targetId){setCurrentAccount(null);setScreen("login");}
+    setNotification({msg:"Игрок кикнут!",type:"success"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount]);
+
+  const modBan=useCallback(async(targetId,minutes)=>{
+    try{await api.req('POST','banned_users',{account_id:targetId,until:Date.now()+minutes*60000,by_account:currentAccount.id,reason:modMessage||"нарушение правил"},'on_conflict=account_id');
+    setNotification({msg:`Игрок забанен на ${minutes} минут!`,type:"success"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount,modMessage]);
+
+  const modMute=useCallback(async(targetId,minutes)=>{
+    try{await api.req('POST','muted_users',{account_id:targetId,until:Date.now()+minutes*60000,by_account:currentAccount.id},'on_conflict=account_id');
+    setNotification({msg:`Игрок замучен на ${minutes} минут!`,type:"success"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount]);
+
+  const modAnnounce=useCallback(async(msg)=>{
+    try{await api.insert('announcements',{msg,by_name:currentAccount.name,time:Date.now()});
+    setNotification({msg:"Объявление отправлено!",type:"success"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount]);
+
+  const modOpenLocation=useCallback(async(targetId,locId)=>{
+    const acc=allAccounts.find(a=>a.id===targetId);if(!acc)return;
+    try{await api.update('accounts',targetId,{max_location:Math.max(acc.max_location||1,locId)});
+    const all=await api.select('accounts');if(all)setAllAccounts(all);
+    setNotification({msg:`Локация ${locId} открыта!`,type:"success"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[allAccounts]);
+
+  const modTroll=useCallback((targetId)=>{setTrollOverlay({targetId,start:Date.now()});setTimeout(()=>setTrollOverlay(null),5000);setNotification({msg:"Тролл-эффект активирован!",type:"success"});},[]);
+
+  const startBattle=useCallback((count,isBossFight)=>{
+    const locId=selectedLocation;const mobs=BESTIARY[locId];if(!mobs){setNotification({msg:"Ошибка: мобы не найдены!",type:"error"});return;}
+    let enemies=[];
+    if(isBossFight){const boss=mobs.find(m=>m.isBoss);if(boss)enemies.push({...boss,currentHp:boss.hp,maxHp:boss.hp,id:generateId()});}
+    else{const regular=mobs.filter(m=>!m.isBoss);for(let i=0;i<count;i++){const t=regular[randInt(0,regular.length-1)];enemies.push({...t,currentHp:t.hp,maxHp:t.hp,id:generateId()+i});}}
+    const loc=LOCATIONS.find(l=>l.id===locId);
+    if(loc.feature.includes("+20% HP"))enemies=enemies.map(e=>({...e,maxHp:Math.ceil(e.hp*1.2),currentHp:Math.ceil(e.hp*1.2)}));
+    let playerHp=currentAccount.current_hp;let playerMana=currentAccount.mana;
+    if(activeCrystal==="life")playerHp=Math.min((currentAccount.max_hp||0)*3,(currentAccount.current_hp||0)*3);
+    const players=[{...currentAccount.character,id:"player1",currentHp:playerHp||0,maxHp:currentAccount.max_hp||0,mana:playerMana||0,maxMana:currentAccount.max_mana||0}];
+    setBattleState({enemies,players,turn:0,log:[{msg:`Бой начался! ${loc.name}. Врагов: ${enemies.length}`,type:"normal"}],active:true,waitingForPlayer:true,isBoss:isBossFight});
+    setScreen("battle");setShowEnemySelect(false);setPendingBoss(false);
+  },[selectedLocation,currentAccount,activeCrystal]);
+
+  const addLog=useCallback((msg,type)=>{
+    setBattleState(prev=>prev?{...prev,log:[...prev.log.slice(-50),{msg,type,time:Date.now()}]}:prev);
+  },[]);
+
+  const playerAttack=useCallback((playerIdx,targetIdx,isMagic,spell)=>{
+    if(!battleState||!battleState.active||!battleState.waitingForPlayer)return;
+    const player=battleState.players[playerIdx];const target=battleState.enemies[targetIdx];
+    if(!target||target.currentHp<=0){setNotification({msg:"Цель мертва!",type:"error"});return;}
+    const loc=LOCATIONS.find(l=>l.id===selectedLocation);let logs=[];
+
+    if(player.classKey==="archer"&&!isMagic){
+      const alive=battleState.enemies.filter(e=>e.currentHp>0);if(alive.length===0)return;
+      const weapon=getEffectiveWeapon(currentAccount);
+      const hitChance=calcHitChance(player,target,weapon,loc);const hitRoll=rollD100();
+      logs.push(`Лучник: выстрел во всех! Бросок ${hitRoll} при шансе ${hitChance}%`);
+      if(hitRoll>hitChance){logs.push("ПРОМАХ!");addLog(logs.join(". "),"miss");setBattleState(prev=>({...prev,waitingForPlayer:false}));setTimeout(()=>enemyTurn(),800);return;}
+      let totalDmg=0;const critChance=calcCritChance(player);const critRoll=rollD100();let isCrit=critRoll<=critChance;
+      setBattleState(prev=>{const next={...prev,waitingForPlayer:false};next.enemies=[...next.enemies];alive.forEach(enemy=>{const eIdx=next.enemies.findIndex(e=>e.id===enemy.id);if(eIdx===-1)return;let dmg=calcDamage(player,weapon,activeCrystal);if(isCrit)dmg*=2;const dodgeChance=calcDodgeChance(enemy,loc);const dodgeRoll=rollD100();if(dodgeRoll<=dodgeChance){logs.push(`${enemy.name} уклоняется!`);return;}next.enemies[eIdx]={...next.enemies[eIdx],currentHp:Math.max(0,next.enemies[eIdx].currentHp-dmg)};totalDmg+=dmg;});return next;});
+      logs.push(`Итого по всем врагам: ${totalDmg} урона${isCrit?" (КРИТ!)":""}`);addLog(logs.join(". "),isCrit?"crit":"aoe");checkBattleEnd();setTimeout(()=>enemyTurn(),800);return;
+    }
+
+    if(isMagic&&spell){
+      if(player.mana<spell.mana){addLog("Недостаточно маны!","miss");return;}
+      const castRoll=rollD100();const castChance=clamp(85+player.int*2,0,98);logs.push(`Каст ${spell.name}: бросок ${castRoll} при шансе ${castChance}%`);
+      if(castRoll>castChance){logs.push("ПРОМАХ КАСТА!");addLog(logs.join(". "),"miss");setBattleState(prev=>({...prev,waitingForPlayer:false}));setTimeout(()=>enemyTurn(),800);return;}
+      setBattleState(prev=>{const next={...prev,waitingForPlayer:false};next.players=[...next.players];next.players[playerIdx]={...next.players[playerIdx],mana:next.players[playerIdx].mana-spell.mana};return next;});
+      if(spell.type==="heal"){const heal=randInt(spell.healMin,spell.healMax);setBattleState(prev=>{const next={...prev};next.players=[...next.players];next.players[playerIdx]={...next.players[playerIdx],currentHp:Math.min(next.players[playerIdx].maxHp,next.players[playerIdx].currentHp+heal)};return next;});logs.push(`Исцеление: +${heal} HP`);addLog(logs.join(". "),"magic");setTimeout(()=>enemyTurn(),800);return;}
+      if(spell.type==="summon"){logs.push("Призван скелет-воин!");addLog(logs.join(". "),"magic");setTimeout(()=>enemyTurn(),800);return;}
+      let dmg=randInt(spell.dmgMin,spell.dmgMax);if(activeCrystal==="power")dmg=Math.floor(dmg*3);logs.push(`Урон: ${dmg}`);
+      setBattleState(prev=>{const next={...prev};next.enemies=[...next.enemies];next.enemies[targetIdx]={...next.enemies[targetIdx],currentHp:Math.max(0,next.enemies[targetIdx].currentHp-dmg)};return next;});
+      addLog(logs.join(". "),"magic");checkBattleEnd();setTimeout(()=>enemyTurn(),800);return;
+    }
+
+    const weapon=getEffectiveWeapon(currentAccount);
+    const hitChance=calcHitChance(player,target,weapon,loc);const hitRoll=rollD100();logs.push(`Атака: бросок ${hitRoll} при шансе ${hitChance}%`);
+    if(hitRoll>hitChance){logs.push("ПРОМАХ!");addLog(logs.join(". "),"miss");setBattleState(prev=>({...prev,waitingForPlayer:false}));setTimeout(()=>enemyTurn(),800);return;}
+    let dmg=calcDamage(player,weapon,activeCrystal);const critChance=calcCritChance(player);const critRoll=rollD100();if(critRoll<=critChance){dmg*=2;logs.push(`КРИТ! Урон ×2: ${dmg}`);}else{logs.push(`Попадание! Урон: ${dmg}`);}
+    const dodgeChance=calcDodgeChance(target,loc);const dodgeRoll=rollD100();logs.push(`Враг уклоняется: бросок ${dodgeRoll} при шансе ${dodgeChance}%`);
+    if(dodgeRoll<=dodgeChance){logs.push("УКЛОНЕНИЕ! Урон = 0");addLog(logs.join(". "),"dodge");setBattleState(prev=>({...prev,waitingForPlayer:false}));setTimeout(()=>enemyTurn(),800);return;}
+    setBattleState(prev=>{const next={...prev,waitingForPlayer:false};next.enemies=[...next.enemies];next.enemies[targetIdx]={...next.enemies[targetIdx],currentHp:Math.max(0,next.enemies[targetIdx].currentHp-dmg)};return next;});
+    logs.push(`Итого: ${dmg} урона`);addLog(logs.join(". "),critRoll<=critChance?"crit":"hit");checkBattleEnd();setTimeout(()=>enemyTurn(),800);
+  },[battleState,selectedLocation,currentAccount,activeCrystal,addLog]);
+
+  const enemyTurn=useCallback(()=>{
+    setBattleState(prev=>{
+      if(!prev||!prev.active)return prev;
+      const aliveEnemies=prev.enemies.filter(e=>e.currentHp>0);if(aliveEnemies.length===0)return prev;
+      const loc=LOCATIONS.find(l=>l.id===selectedLocation);const newPlayers=[...prev.players];let newLog=[...prev.log];
+      aliveEnemies.forEach(enemy=>{
+        const alivePlayers=newPlayers.filter(p=>p.currentHp>0);if(alivePlayers.length===0)return;
+        const target=alivePlayers[randInt(0,alivePlayers.length-1)];const targetIdx=newPlayers.findIndex(p=>p.id===target.id);
+        const baseDmg=randInt(enemy.dmgMin,enemy.dmgMax);let logMsgs=[`${enemy.name} атакует: ${baseDmg} урона`];
+        let hitChance=enemy.hit;if(target.classKey==="warrior")hitChance-=15;hitChance=clamp(hitChance,5,95);const hitRoll=rollD100();logMsgs.push(`Попадание: бросок ${hitRoll} при шансе ${hitChance}%`);
+        if(hitRoll>hitChance){logMsgs.push("ПРОМАХ МОБА!");newLog=[...newLog.slice(-50),{msg:logMsgs.join(". "),type:"miss"}];return;}
+        const dodgeChance=calcDodgeChance(target,loc);const dodgeRoll=rollD100();if(dodgeRoll<=dodgeChance){logMsgs.push(`${target.name||"Игрок"} уклоняется!`);newLog=[...newLog.slice(-50),{msg:logMsgs.join(". "),type:"dodge"}];return;}
+        const blockChance=calcBlockChance(target);const blockRoll=rollD100();if(blockRoll<=blockChance){logMsgs.push(`${target.name||"Игрок"} блокирует!`);newLog=[...newLog.slice(-50),{msg:logMsgs.join(". "),type:"dodge"}];return;}
+        newPlayers[targetIdx]={...newPlayers[targetIdx],currentHp:Math.max(0,newPlayers[targetIdx].currentHp-baseDmg)};logMsgs.push(`Итого: ${baseDmg} урона`);newLog=[...newLog.slice(-50),{msg:logMsgs.join(". "),type:"damage"}];
+      });
+      const stillAlivePlayers=newPlayers.filter(p=>p.currentHp>0);const stillAliveEnemies=prev.enemies.map((e,i)=>({...e,currentHp:prev.enemies[i].currentHp})).filter(e=>e.currentHp>0);
+      if(stillAliveEnemies.length===0){
+        const totalExp=prev.enemies.reduce((sum,e)=>sum+Math.floor(e.exp*loc.expMod),0);const goldReward=randInt(10,30)*prev.enemies.length;
+        const lootCount=activeCrystal==="loot"?3:1;const loot=[];
+        for(let i=0;i<lootCount;i++){
+          prev.enemies.forEach(()=>{if(rollD100()<=80){const r=rollD100();let rarity="common";if(r<=1)rarity="legendary";else if(r<=5)rarity="epic";else if(r<=15)rarity="rare";else if(r<=40)rarity="uncommon";const item=ITEMS[randInt(0,ITEMS.length-1)];loot.push({...item,id:generateId(),rarity});}});
+        }
+        if(prev.isBoss){if(rollD100()<=7)loot.push({name:"Эпический осколок",rarity:"epic",type:"shard",icon:"💠",id:generateId(),stackable:true});if(rollD100()<=4)loot.push({name:"Легендарный осколок",rarity:"legendary",type:"shard",icon:"💎",id:generateId(),stackable:true});}
+        return{...prev,active:false,victory:true,rewards:{exp:totalExp,gold:goldReward,loot},log:newLog,players:newPlayers};
+      }
+      if(stillAlivePlayers.length===0)return{...prev,active:false,defeat:true,log:newLog,players:newPlayers};
+      return{...prev,turn:prev.turn+1,log:newLog,players:newPlayers,waitingForPlayer:true};
+    });
+  },[selectedLocation,activeCrystal]);
+
+  const checkBattleEnd=useCallback(()=>{
+    setBattleState(prev=>{
+      if(!prev)return prev;const aliveEnemies=prev.enemies.filter(e=>e.currentHp>0);const alivePlayers=prev.players.filter(p=>p.currentHp>0);
+      if(aliveEnemies.length===0){
+        const loc=LOCATIONS.find(l=>l.id===selectedLocation);const totalExp=prev.enemies.reduce((sum,e)=>sum+Math.floor(e.exp*loc.expMod),0);const goldReward=randInt(10,30)*prev.enemies.length;
+        const lootCount=activeCrystal==="loot"?3:1;const loot=[];
+        for(let i=0;i<lootCount;i++){
+          prev.enemies.forEach(()=>{if(rollD100()<=80){const r=rollD100();let rarity="common";if(r<=1)rarity="legendary";else if(r<=5)rarity="epic";else if(r<=15)rarity="rare";else if(r<=40)rarity="uncommon";const item=ITEMS[randInt(0,ITEMS.length-1)];loot.push({...item,id:generateId(),rarity});}});
+        }
+        if(prev.isBoss){if(rollD100()<=7)loot.push({name:"Эпический осколок",rarity:"epic",type:"shard",icon:"💠",id:generateId(),stackable:true});if(rollD100()<=4)loot.push({name:"Легендарный осколок",rarity:"legendary",type:"shard",icon:"💎",id:generateId(),stackable:true});}
+        return{...prev,active:false,victory:true,rewards:{exp:totalExp,gold:goldReward,loot}};
+      }
+      if(alivePlayers.length===0)return{...prev,active:false,defeat:true};
+      return prev;
+    });
+  },[selectedLocation,activeCrystal]);
+
+  const claimRewards=useCallback(async()=>{
+    if(!battleState||!battleState.victory)return;
+    const{exp,gold,loot}=battleState.rewards;const isBoss=battleState.isBoss;
+    let next={...currentAccount,experience:(currentAccount.experience||0)+exp,gold:(currentAccount.gold||0)+gold};
+    let needed=next.level*100;
+    while(next.experience>=needed){next.experience-=needed;next.level+=1;next.talent_points=(next.talent_points||0)+1;needed=next.level*100;}
+    let inv=[...next.inventory];loot.forEach(item=>{inv=addItemToInventory({inventory:inv},item).inventory;});
+    next.inventory=inv;
+    if(battleState.players[0]){next.current_hp=battleState.players[0].currentHp;next.mana=battleState.players[0].mana;}
+    if(isBoss){next.current_hp=next.max_hp;next.mana=next.max_mana;if(selectedLocation===next.max_location&&selectedLocation<15)next.max_location=selectedLocation+1;}
+    setCurrentAccount(next);
+    try{
+      await api.update('accounts',next.id,{
+        level:next.level,experience:next.experience,talent_points:next.talent_points,
+        gold:next.gold,inventory:next.inventory,current_hp:next.current_hp,mana:next.mana,
+        max_location:next.max_location
+      });
+      const all=await api.select('accounts');if(all)setAllAccounts(all);
+    }catch(e){console.error(e);}
+    setActiveCrystal(null);setBattleState(null);setScreen("game");
+    setNotification({msg:`Победа! +${exp} опыта, +${gold} золота${isBoss?". Полное восстановление HP/MP! Новая локация открыта!":""}`,type:"success"});
+  },[battleState,currentAccount,selectedLocation]);
+
+  const flee=useCallback(()=>{
+    if(!battleState)return;const roll=rollD100();
+    if(roll<=50){setActiveCrystal(null);setBattleState(null);setScreen("game");setNotification({msg:"Вы сбежали!",type:"success"});}
+    else{addLog("Побег не удался! (бросок "+roll+" > 50)","miss");setBattleState(prev=>({...prev,waitingForPlayer:false}));setTimeout(()=>enemyTurn(),800);}
+  },[battleState,addLog,enemyTurn]);
+
+  const sendTradeRequest=useCallback(async()=>{
+    if(!tradeTarget)return;const targetAcc=allAccounts.find(a=>a.id===tradeTarget);if(!targetAcc)return;
+    try{
+      await api.insert('trade_requests',{id:generateId(),from_id:currentAccount.id,to_id:tradeTarget,from_offer:tradeOffer,to_request:tradeRequest,from_accepted:false,to_accepted:false,status:"pending",created_at:Date.now()});
+      const trades=await api.select('trade_requests',`or=(from_id.eq.${currentAccount.id},to_id.eq.${currentAccount.id})&status=eq.pending`);if(trades)setTradeRequests(trades);
+      setNotification({msg:"Трейд-запрос отправлен!",type:"success"});setShowTradeModal(false);setTradeTarget(null);setTradeOffer({gold:0,exp:0,points:0,items:[]});setTradeRequest({gold:0,exp:0,points:0,items:[]});
+    }catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[tradeTarget,allAccounts,currentAccount,tradeOffer,tradeRequest]);
+
+  const acceptTrade=useCallback(async(tradeId)=>{
+    const trade=tradeRequests.find(t=>t.id===tradeId);if(!trade)return;
+    const isFrom=trade.from_id===currentAccount.id;
+    try{
+      await api.update('trade_requests',tradeId,{[isFrom?'from_accepted':'to_accepted']:true});
+      const updated=await api.select('trade_requests',`id=eq.${tradeId}&limit=1`).then(r=>r[0]);
+      if(updated&&updated.from_accepted&&updated.to_accepted){
+        const fromAcc=allAccounts.find(a=>a.id===trade.from_id);const toAcc=allAccounts.find(a=>a.id===trade.to_id);
+        if(fromAcc&&toAcc){
+          let fromInv=[...fromAcc.inventory];let toInv=[...toAcc.inventory];
+          (trade.from_offer.items||[]).forEach(itemId=>{fromInv=fromInv.filter(it=>it.id!==itemId);});
+          (trade.to_request.items||[]).forEach(itemId=>{toInv=toInv.filter(it=>it.id!==itemId);});
+          const offeredItems=fromAcc.inventory.filter(it=>(trade.from_offer.items||[]).includes(it.id));
+          const requestedItems=toAcc.inventory.filter(it=>(trade.to_request.items||[]).includes(it.id));
+          fromInv=[...fromInv,...requestedItems];toInv=[...toInv,...offeredItems];
+          await api.update('accounts',trade.from_id,{gold:fromAcc.gold-trade.from_offer.gold+trade.to_request.gold,experience:fromAcc.experience-trade.from_offer.exp+trade.to_request.exp,talent_points:fromAcc.talent_points-trade.from_offer.points+trade.to_request.points,inventory:fromInv});
+          await api.update('accounts',trade.to_id,{gold:toAcc.gold-trade.to_request.gold+trade.from_offer.gold,experience:toAcc.experience-trade.to_request.exp+trade.from_offer.exp,talent_points:toAcc.talent_points-trade.to_request.points+trade.from_offer.points,inventory:toInv});
+          await api.update('trade_requests',tradeId,{status:"completed"});
+        }
+      }
+      const trades=await api.select('trade_requests',`or=(from_id.eq.${currentAccount.id},to_id.eq.${currentAccount.id})&status=eq.pending`);if(trades)setTradeRequests(trades);
+      const all=await api.select('accounts');if(all)setAllAccounts(all);
+      const otherAccepted=isFrom?trade.to_accepted:trade.from_accepted;
+      if(otherAccepted)setNotification({msg:"Трейд выполнен!",type:"success"});else setNotification({msg:"Ожидание другой стороны...",type:"success"});
+    }catch(e){setNotification({msg:"Ошибка трейда!",type:"error"});}
+  },[tradeRequests,allAccounts,currentAccount]);
+
+  const cancelTrade=useCallback(async(tradeId)=>{
+    try{await api.update('trade_requests',tradeId,{status:"cancelled"});
+    const trades=await api.select('trade_requests',`or=(from_id.eq.${currentAccount.id},to_id.eq.${currentAccount.id})&status=eq.pending`);if(trades)setTradeRequests(trades);
+    setNotification({msg:"Трейд отменён!",type:"error"});}catch(e){setNotification({msg:"Ошибка!",type:"error"});}
+  },[currentAccount]);
+
+  const useItem=useCallback(async(item)=>{
+    if(!item)return;
+    if(item.type==="potion"){
+      let next={...currentAccount};
+      if(item.effect==="heal")next.current_hp=Math.min(next.max_hp||0,(next.current_hp||0)+item.value);
+      if(item.effect==="mana")next.mana=Math.min(next.max_mana||0,(next.mana||0)+item.value);
+      next=removeItemFromInventory(next,item.id,1);
+      setCurrentAccount(next);
+      await api.update('accounts',next.id,{current_hp:next.current_hp,mana:next.mana,inventory:next.inventory});
+      setNotification({msg:`${item.name} использовано!`,type:"success"});
+    }
+    if(item.type==="crystal"){setActiveCrystal(item.subtype);setShowEquipModal(false);const next=removeItemFromInventory(currentAccount,item.id,1);setCurrentAccount(next);await api.update('accounts',next.id,{inventory:next.inventory});setNotification({msg:`${item.name} активирован на следующий бой!`,type:"success"});}
+    if(item.type==="weapon"||item.type==="armor"||item.type==="shield"){setEquipItemId(item.id);setShowEquipModal(true);}
+  },[currentAccount]);
+
+  const equipGear=useCallback(async(itemId)=>{
+    const item=(currentAccount.inventory||[]).find(s=>s.id===itemId);if(!item)return;
+    const eq={...currentAccount.equipment}||{};
+    if(item.type==="weapon")eq.weapon=itemId;
+    if(item.type==="armor")eq.armor=itemId;
+    if(item.type==="shield")eq.shield=itemId;
+    const updated={...currentAccount,equipment:eq};
+    setCurrentAccount(updated);
+    await api.update('accounts',updated.id,{equipment:eq});
+    setNotification({msg:`${item.name} экипирован!`,type:"success"});setShowEquipModal(false);
+  },[currentAccount]);
+
+  const unequip=useCallback(async(slot)=>{
+    const eq={...currentAccount.equipment}||{};eq[slot]=null;
+    const updated={...currentAccount,equipment:eq};
+    setCurrentAccount(updated);
+    await api.update('accounts',updated.id,{equipment:eq});
+    setNotification({msg:"Снято!",type:"success"});
+  },[currentAccount]);
+
+  const craftCrystal=useCallback(async(type)=>{
+    const epicCount=getItemCount(currentAccount,"Эпический осколок");
+    const legCount=getItemCount(currentAccount,"Легендарный осколок");
+    let account={...currentAccount};
+    if(legCount>=3){
+      const shards=account.inventory.filter(s=>s.name==="Легендарный осколок");
+      let removed=0;for(const s of shards){if(removed>=3)break;const c=Math.min(s.count||1,3-removed);account=removeItemFromInventory(account,s.id,c);removed+=c;}
+      const crystal=ITEMS.find(i=>i.type==="crystal"&&i.subtype===type);
+      account=addItemToInventory(account,crystal);
+      setCurrentAccount(account);await api.update('accounts',account.id,{inventory:account.inventory});setNotification({msg:`Кристалл ${type} скрафчен! (3 лега осколка)`,type:"success"});
+    }else if(epicCount>=6){
+      const shards=account.inventory.filter(s=>s.name==="Эпический осколок");
+      let removed=0;for(const s of shards){if(removed>=6)break;const c=Math.min(s.count||1,6-removed);account=removeItemFromInventory(account,s.id,c);removed+=c;}
+      const crystal=ITEMS.find(i=>i.type==="crystal"&&i.subtype===type);
+      account=addItemToInventory(account,crystal);
+      setCurrentAccount(account);await api.update('accounts',account.id,{inventory:account.inventory});setNotification({msg:`Кристалл ${type} скрафчен! (6 эпик осколков)`,type:"success"});
+    }else{setNotification({msg:"Недостаточно осколков!",type:"error"});}
+  },[currentAccount]);
+
+  const canModerate=currentAccount?.is_admin||currentAccount?.privilege==="moderator";
+  const myTrades=tradeRequests.filter(t=>(t.from_id===currentAccount?.id||t.to_id===currentAccount?.id)&&t.status==="pending");
+
+  // ==================== RENDER ====================
+  if(!currentAccount||screen==="login"){
+    return <LoginScreen onLogin={login} onRegister={register} notification={notification}/>;
+  }
+  if(screen==="classSelect"){
+    return <ClassSelect account={currentAccount} onSelect={selectClass} onExit={()=>{setCurrentAccount(null);setScreen("login");}}/>;
+  }
+  if(screen==="battle"){
+    return (
+      <BattleScreen
+        battleState={battleState}
+        selectedLocation={selectedLocation}
+        selectedTarget={selectedTarget}
+        setSelectedTarget={setSelectedTarget}
+        onAttack={playerAttack}
+        onMagic={()=>{}}
+        onFlee={flee}
+        onInventory={()=>setScreen("inventory")}
+        onClaim={claimRewards}
+        activeCrystal={activeCrystal}
+      />
+    );
+  }
+  if(screen==="talents"){
+    return <TalentTree account={currentAccount} onUpdate={updateAccount} onBack={()=>setScreen("game")}/>;
+  }
+  if(screen==="inventory"){
+    return <InventoryScreen account={currentAccount} onUse={useItem} onEquip={equipGear} onBack={()=>setScreen(battleState?"battle":"game")}/>;
+  }
+  if(screen==="admin"){
+    return <AdminPanel currentAccount={currentAccount} allAccounts={allAccounts} promocodes={globalPromocodes} onCreatePromo={createPromo} onDeletePromo={deletePromo} onUpdateAny={updateAnyAccount} onReset={resetAccount} onBack={()=>setScreen("game")} notification={notification} setNotification={setNotification}/>;
+  }
+  if(screen==="tops"){
+    return <TopsScreen allAccounts={allAccounts} onBack={()=>setScreen("game")}/>;
+  }
+
+  // ==================== MAIN GAME ====================
+  return(
+    <div className="app-container fade-in">
+      {activeAnnounce&&(<div className="announce-banner">📢 {activeAnnounce.msg} <span style={{fontSize:".8rem",opacity:.8}}>— {activeAnnounce.by_name}</span></div>)}
+      {trollOverlay&&(<div className="troll-overlay"><div className="troll-scanline"></div><div className="troll-text">СИСТЕМА ВЗЛОМАНА</div><div className="troll-sub">ВАШ АККАУНТ УЯЗВИМ</div><div className="troll-hint">Это розыгрыш от модератора</div></div>)}
+      <div className="game-header">
+        <div className="info-group">
+          <div className="stat">👤 <span>{currentAccount.name}</span> {currentAccount.is_admin?"👑":""} {currentAccount.privilege?`[${PRIVILEGES[currentAccount.privilege]?.name}]`:""}</div>
+          <div className="stat">⭐ Уровень: <span>{currentAccount.level}</span></div>
+          <div className="stat">📊 Опыт: <span>{currentAccount.experience}/{currentAccount.level*100}</span></div>
+          <div className="stat">💰 Золото: <span>{currentAccount.gold}</span></div>
+          <div className="stat">🔷 Очки: <span>{currentAccount.talent_points||0}</span></div>
+        </div>
+        <div className="info-group">
+          <button className="menu-btn" onClick={()=>setShowPromoModal(true)}>🎁 Промокод</button>
+          <button className="menu-btn" onClick={()=>setScreen("inventory")}>🎒 Инвентарь</button>
+          <button className="menu-btn" onClick={()=>setScreen("talents")}>🔷 Таланты</button>
+          <button className="menu-btn chat" onClick={()=>setShowChat(true)}>💬 Чат</button>
+          <button className="menu-btn trade" onClick={()=>setShowTradeModal(true)}>🔄 Трейд</button>
+          <button className="menu-btn kit" onClick={()=>setShowKitModal(true)}>🎁 Кит</button>
+          <button className="menu-btn case" onClick={()=>setShowCaseModal(true)}>📦 Кейсы</button>
+          <button className="menu-btn" onClick={()=>setShowCraft(true)}>⚒️ Крафт</button>
+          <button className="menu-btn" onClick={()=>setShowTops(true)}>🏆 Топы</button>
+          <button className="action-btn fullscreen" onClick={toggleFullscreen}>{isFullscreen?"🗗 Окно":"⛶ Полный экран"}</button>
+          {canModerate&&<button className="mod-btn" onClick={()=>setShowModMenu(true)}>🛡️ Модер</button>}
+          {currentAccount.is_admin&&<button className="admin-btn" onClick={()=>setScreen("admin")}>⚙️ Админ</button>}
+          <button className="menu-btn" onClick={()=>{setCurrentAccount(null);setScreen("login");}}>🔄 Выйти</button>
+        </div>
+      </div>
+      {activeCrystal&&<div className="crystal-active">🔮 Активен кристалл: {activeCrystal==="power"?"СИЛЫ (урон ×3)":activeCrystal==="life"?"ЖИЗНИ (HP ×3)":"ДОБЫЧИ (лут ×3)"} — на следующий бой</div>}
+      {currentAccount.character&&(
+        <div style={{background:"#141428",border:"2px solid #2a2a4a",borderRadius:12,padding:16,marginBottom:16}}>
+          <div style={{display:"flex",gap:20,flexWrap:"wrap",alignItems:"center"}}>
+            <div><h3 style={{color:"#4a90d9"}}>{CLASSES[currentAccount.character.classKey]?.name}</h3><p style={{fontSize:".85rem",color:"#888"}}>{CLASSES[currentAccount.character.classKey]?.passive}</p></div>
+            <div style={{flex:1,minWidth:200}}>
+              <div className="hp-bar-bg"><div className="hp-bar-fill" style={{width:`${((currentAccount.current_hp||0)/(currentAccount.max_hp||1))*100}%`}}></div></div>
+              <p style={{fontSize:".8rem"}}>HP: {currentAccount.current_hp||0}/{currentAccount.max_hp||0}</p>
+              <div className="mana-bar-bg"><div className="mana-bar-fill" style={{width:`${((currentAccount.mana||0)/(currentAccount.max_mana||1))*100}%`}}></div></div>
+              <p style={{fontSize:".8rem"}}>Мана: {currentAccount.mana||0}/{currentAccount.max_mana||0}</p>
+            </div>
+            <div style={{fontSize:".85rem",color:"#aaa"}}>
+              <div>⚔️ {getEffectiveWeapon(currentAccount)?.name||"—"} ({getEffectiveWeapon(currentAccount)?.min||0}-{getEffectiveWeapon(currentAccount)?.max||0})</div>
+              <div>🛡️ Броня: {getEffectiveArmor(currentAccount)}</div>
+              <div>🎯 Точность: {currentAccount.character.accuracy}</div>
+              <div>💥 Крит: {currentAccount.character.crit}%</div>
+            </div>
+          </div>
+        </div>
+      )}
+      {myTrades.length>0&&(
+        <div style={{background:"#141428",border:"2px solid #2a2a4a",borderRadius:12,padding:12,marginBottom:12}}>
+          <h4 style={{color:"#c9a227",marginBottom:8}}>🔄 Активные трейды:</h4>
+          {myTrades.map(trade=>{const isFrom=trade.from_id===currentAccount.id;const otherId=isFrom?trade.to_id:trade.from_id;const other=allAccounts.find(a=>a.id===otherId);const myAccepted=isFrom?trade.from_accepted:trade.to_accepted;const otherAccepted=isFrom?trade.to_accepted:trade.from_accepted;return(<div key={trade.id} style={{marginBottom:8,padding:8,background:"#0a0a14",borderRadius:8}}><p style={{fontSize:".85rem"}}>Трейд с {other?.name||"???"} — Вы: {myAccepted?"✅":"⏳"} | Он: {otherAccepted?"✅":"⏳"}</p><div style={{display:"flex",gap:8,marginTop:4}}>{!myAccepted&&<button className="menu-btn success" onClick={()=>acceptTrade(trade.id)}>Подтвердить</button>}<button className="menu-btn danger" onClick={()=>cancelTrade(trade.id)}>Отменить</button></div></div>);})}
+        </div>
+      )}
+      <h3 style={{color:"#c9a227",marginBottom:12}}>🗺️ Карта локаций (выбрана: {LOCATIONS.find(l=>l.id===selectedLocation)?.name})</h3>
+      <div className="location-grid">
+        {LOCATIONS.map(loc=>{const locked=loc.id>(currentAccount.max_location||1);return(<div key={loc.id} className={`location-card ${selectedLocation===loc.id?"selected":""} ${locked?"locked":""}`} onClick={()=>!locked&&setSelectedLocation(loc.id)}><h4>{loc.name}</h4><p className="loc-lvl">Ур. {loc.level}</p><p>Опыт: ×{loc.expMod} | Лут: ×{loc.lootMod}</p><p style={{fontSize:".75rem",color:"#aaa"}}>{loc.feature}</p></div>);})}
+      </div>
+      <div style={{display:"flex",gap:12,justifyContent:"center",marginTop:16,flexWrap:"wrap"}}>
+        <button className="action-btn attack" onClick={()=>{setPendingBoss(false);setShowEnemySelect(true);}}>🔍 Искать врага</button>
+        <button className="action-btn boss" onClick={()=>{setPendingBoss(true);setShowEnemySelect(true);}}>👑 Босс</button>
+      </div>
+      {showEnemySelect&&(
+        <div className="modal-overlay" onClick={()=>setShowEnemySelect(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>{pendingBoss?"Босс":"Выберите количество врагов"}</h3>
+            <p style={{color:"#888",marginBottom:12}}>{LOCATIONS.find(l=>l.id===selectedLocation)?.name}</p>
+            {pendingBoss?(<div className="enemy-count-grid"><button className="enemy-count-btn" onClick={()=>startBattle(1,true)}>👑 Босс (1)</button></div>):(<div className="enemy-count-grid"><button className="enemy-count-btn" onClick={()=>startBattle(1,false)}>1 враг</button><button className="enemy-count-btn" onClick={()=>startBattle(2,false)}>2 врага</button><button className="enemy-count-btn" onClick={()=>startBattle(3,false)}>3 врага</button></div>)}
+          </div>
+        </div>
+      )}
+      {showPromoModal&&(
+        <div className="modal-overlay" onClick={()=>setShowPromoModal(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>🎁 Активировать промокод</h3>
+            <div className="promo-input-group"><input id="promoInput" className="input-field" placeholder="Введите код..." onKeyDown={e=>{if(e.key==="Enter")activatePromo(e.target.value);}}/></div>
+            <button className="create-btn" style={{width:"100%",marginTop:8}} onClick={()=>activatePromo(document.getElementById("promoInput").value)}>Активировать</button>
+          </div>
+        </div>
+      )}
+      {showChat&&(
+        <div className="modal-overlay" onClick={()=>setShowChat(false)}>
+          <div className="modal-content wide" onClick={e=>e.stopPropagation()}>
+            <h3>💬 Общий чат</h3>
+            <div className="chat-box">{globalChat.map((msg,i)=>{const tag=getPrivilegeTag(msg.privilege);return(<div key={i} className="chat-msg">{tag&&<span className={`tag ${tag.className}`}>{tag.name}</span>}<strong style={{color:"#4a90d9"}}>{msg.sender}:</strong> <span style={{color:"#e0e0e0"}}>{msg.msg}</span></div>);})}{globalChat.length===0&&<div style={{color:"#555"}}>Нет сообщений. Напишите первым!</div>}</div>
+            <div className="promo-input-group"><input className="input-field" placeholder="Сообщение..." value={chatMsg} onChange={e=>setChatMsg(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&chatMsg.trim()){addChatMessage(currentAccount.name,chatMsg.trim(),currentAccount.privilege);setChatMsg("");}}}/><button className="create-btn" onClick={()=>{if(chatMsg.trim()){addChatMessage(currentAccount.name,chatMsg.trim(),currentAccount.privilege);setChatMsg("");}}}>Отправить</button></div>
+          </div>
+        </div>
+      )}
+      {showTradeModal&&(
+        <div className="modal-overlay" onClick={()=>setShowTradeModal(false)}>
+          <div className="modal-content wide" onClick={e=>e.stopPropagation()}>
+            <h3>🔄 Новый трейд</h3>
+            <p style={{color:"#888",marginBottom:12"}}>Выберите игрока:</p>
+            <div className="class-grid">{allAccounts.filter(a=>a.id!==currentAccount.id).map(acc=>(<div key={acc.id} className={`class-card ${tradeTarget===acc.id?"selected":""}`} onClick={()=>setTradeTarget(acc.id)}><h4>{acc.name}</h4><p>Ур. {acc.level}</p></div>))}</div>
+            {tradeTarget&&(
+              <div style={{marginTop:16}}>
+                <h4 style={{color:"#c9a227"}}>Вы предлагаете:</h4>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}><input className="input-field" type="number" placeholder="Золото" style={{width:100}} value={tradeOffer.gold} onChange={e=>setTradeOffer({...tradeOffer,gold:Number(e.target.value)})}/><input className="input-field" type="number" placeholder="Опыт" style={{width:100}} value={tradeOffer.exp} onChange={e=>setTradeOffer({...tradeOffer,exp:Number(e.target.value)})}/><input className="input-field" type="number" placeholder="Очки" style={{width:100}} value={tradeOffer.points} onChange={e=>setTradeOffer({...tradeOffer,points:Number(e.target.value)})}/></div>
+                <h4 style={{color:"#c9a227"}}>Вы хотите получить:</h4>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}><input className="input-field" type="number" placeholder="Золото" style={{width:100}} value={tradeRequest.gold} onChange={e=>setTradeRequest({...tradeRequest,gold:Number(e.target.value)})}/><input className="input-field" type="number" placeholder="Опыт" style={{width:100}} value={tradeRequest.exp} onChange={e=>setTradeRequest({...tradeRequest,exp:Number(e.target.value)})}/><input className="input-field" type="number" placeholder="Очки" style={{width:100}} value={tradeRequest.points} onChange={e=>setTradeRequest({...tradeRequest,points:Number(e.target.value)})}/></div>
+                <button className="create-btn" style={{width:"100%"}} onClick={sendTradeRequest}>Отправить трейд</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {showKitModal&&(
+        <div className="modal-overlay" onClick={()=>setShowKitModal(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>🎁 Киты</h3>
+            {!currentAccount.privilege||currentAccount.privilege==="fakeadmin"?(<p style={{color:"#888"}}>У вас нет привилегии. Получите кейс с привилегиями!</p>):(<div style={{textAlign:"center"}}><p style={{color:"#c9a227",fontSize:"1.2rem",fontWeight:700}}>{PRIVILEGES[currentAccount.privilege].name}</p><p>Ежедневный кит: +{PRIVILEGES[currentAccount.privilege].kitExp} опыта, +{PRIVILEGES[currentAccount.privilege].kitGold} золота</p><button className="action-btn kit" style={{marginTop:12}} onClick={claimKit}>Забрать кит</button></div>)}
+          </div>
+        </div>
+      )}
+      {showCaseModal&&(
+        <div className="modal-overlay" onClick={()=>setShowCaseModal(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>📦 Кейсы</h3>
+            <p style={{color:"#888",marginBottom:12}}>Кейсы можно получить только через промокоды</p>
+            <div className="case-grid">{CASES.map(c=>(<div key={c.id} className="case-card"><h4>{c.icon} {c.name}</h4><p>{c.desc}</p></div>))}</div>
+            <h4 style={{color:"#c9a227",marginTop:16}}>Ваши кейсы (кликните чтобы открыть):</h4>
+            <div className="inventory-grid">{(currentAccount.inventory||[]).filter(it=>it.type==="case").map((item,i)=>(<div key={i} className="inv-slot item-rarity-epic" onClick={()=>openCase(item.caseId)}><span style={{fontSize:"1.4rem"}}>{item.icon}</span><span className="item-name">{item.name}</span></div>))}{(currentAccount.inventory||[]).filter(it=>it.type==="case").length===0&&<p style={{color:"#888"}}>Нет кейсов</p>}</div>
+          </div>
+        </div>
+      )}
+      {showCraft&&(
+        <div className="modal-overlay" onClick={()=>setShowCraft(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>⚒️ Крафт кристаллов</h3>
+            <p style={{color:"#888",marginBottom:12}}>Эпик осколков: {getItemCount(currentAccount,"Эпический осколок")} | Лега осколков: {getItemCount(currentAccount,"Легендарный осколок")}</p>
+            <p style={{color:"#888",fontSize:".85rem"}}>6 эпик осколков = 1 кристалл | 3 лега осколка = 1 кристалл</p>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12,marginTop:16}}>
+              <div className="craft-panel" style={{textAlign:"center"}}><div style={{fontSize:"2rem"}}>🔴</div><h4>Кристалл силы</h4><p style={{fontSize:".8rem",color:"#888"}}>Урон ×3 на 1 бой</p><button className="craft-btn" onClick={()=>craftCrystal("power")}>Скрафтить</button></div>
+              <div className="craft-panel" style={{textAlign:"center"}}><div style={{fontSize:"2rem"}}>🟢</div><h4>Кристалл жизни</h4><p style={{fontSize:".8rem",color:"#888"}}>HP ×3 на 1 бой</p><button className="craft-btn" onClick={()=>craftCrystal("life")}>Скрафтить</button></div>
+              <div className="craft-panel" style={{textAlign:"center"}}><div style={{fontSize:"2rem"}}>🟡</div><h4>Кристалл добычи</h4><p style={{fontSize:".8rem",color:"#888"}}>Лут ×3 на 1 бой</p><button className="craft-btn" onClick={()=>craftCrystal("loot")}>Скрафтить</button></div>
+            </div>
+          </div>
+        </div>
+      )}
+      {showModMenu&&canModerate&&(
+        <div className="modal-overlay" onClick={()=>setShowModMenu(false)}>
+          <div className="modal-content wide" onClick={e=>e.stopPropagation()}>
+            <h3>🛡️ Меню модератора</h3>
+            <div className="mod-step-label">Шаг 1: Выберите игрока</div>
+            <div className="class-grid">
+              {allAccounts.map(acc=>{
+                const priv=acc.privilege?PRIVILEGES[acc.privilege]:null;
+                return(<div key={acc.id} className={`mod-player-card ${modTarget===acc.id?"selected":""}`} onClick={()=>{setModTarget(acc.id);setModAction("");}}><h4>{acc.name} {acc.id===currentAccount.id?"(Вы)":""}</h4><p>Ур. {acc.level} | Золото: {acc.gold}</p>{priv&&<span className={`priv-badge tag-${priv.tag}`}>{priv.name}</span>}</div>);
+              })}
+            </div>
+            {modTarget&&(
+              <div style={{marginTop:20,borderTop:"1px solid #2a2a4a",paddingTop:16}}>
+                <div className="mod-step-label">Шаг 2: Выберите действие</div>
+                <div className="mod-action-grid">
+                  <button className={`mod-action-btn ${modAction==="kick"?"selected":""}`} onClick={()=>setModAction("kick")}>👢 Кик</button>
+                  <button className={`mod-action-btn ${modAction==="ban"?"selected":""}`} onClick={()=>setModAction("ban")}>🔨 Бан</button>
+                  <button className={`mod-action-btn ${modAction==="mute"?"selected":""}`} onClick={()=>setModAction("mute")}>🔇 Мут</button>
+                  <button className={`mod-action-btn ${modAction==="announce"?"selected":""}`} onClick={()=>setModAction("announce")}>📢 Объявление</button>
+                  <button className={`mod-action-btn ${modAction==="openLoc"?"selected":""}`} onClick={()=>setModAction("openLoc")}>🔓 Локация</button>
+                  <button className={`mod-action-btn ${modAction==="troll"?"selected":""}`} onClick={()=>setModAction("troll")}>👻 Тролл</button>
+                </div>
+                {modAction&&(
+                  <div style={{marginTop:16,background:"#0a0a14",borderRadius:12,padding:16}}>
+                    {(modAction==="ban"||modAction==="mute")&&(<><input className="input-field" type="number" placeholder="Минут" value={modDuration} onChange={e=>setModDuration(Number(e.target.value))}/>{modAction==="ban"&&<input className="input-field" placeholder="Причина (опционально)..." value={modMessage} onChange={e=>setModMessage(e.target.value)} style={{marginTop:8}}/>}</>)}
+                    {modAction==="announce"&&<input className="input-field" placeholder="Текст объявления на весь экран..." value={modMessage} onChange={e=>setModMessage(e.target.value)}/>}
+                    {modAction==="openLoc"&&<select className="input-field" value={modLocation} onChange={e=>setModLocation(Number(e.target.value))}>{LOCATIONS.map(l=><option key={l.id} value={l.id}>{l.name} (ур. {l.level})</option>)}</select>}
+                    {modAction==="troll"&&<p style={{color:"#888",fontSize:".85rem"}}>Активирует страшный полноэкранный оверлей с мерцанием и glitch-эффектом на 5 секунд.</p>}
+                    {modAction==="kick"&&<p style={{color:"#888",fontSize:".85rem"}}>Выкидывает игрока из игры на 1 минуту.</p>}
+                    <button className="create-btn" style={{width:"100%",marginTop:12}} onClick={()=>{if(modAction==="kick")modKick(modTarget);if(modAction==="ban")modBan(modTarget,modDuration);if(modAction==="mute")modMute(modTarget,modDuration);if(modAction==="announce"){modAnnounce(modMessage);setModMessage("");}if(modAction==="openLoc")modOpenLocation(modTarget,modLocation);if(modAction==="troll")modTroll(modTarget);if(modAction!=="announce"){setShowModMenu(false);setModTarget(null);setModAction("");}}}>
+                      {modAction==="kick"?"👢 Кикнуть игрока":modAction==="ban"?"🔨 Забанить игрока":modAction==="mute"?"🔇 Замутить игрока":modAction==="announce"?"📢 Отправить объявление":modAction==="openLoc"?"🔓 Открыть локацию":"👻 Активировать тролл"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {showEquipModal&&(
+        <div className="modal-overlay" onClick={()=>setShowEquipModal(false)}>
+          <div className="modal-content" onClick={e=>e.stopPropagation()}>
+            <h3>⚔️ Экипировка</h3>
+            <p>Надеть этот предмет?</p>
+            <div style={{display:"flex",gap:12,justifyContent:"center",marginTop:16}}>
+              <button className="action-btn attack" onClick={()=>equipGear(equipItemId)}>✅ Надеть</button>
+              <button className="action-btn" style={{background:"#555"}} onClick={()=>setShowEquipModal(false)}>❌ Отмена</button>
+            </div>
+            {(currentAccount.equipment||{}).weapon&&<button className="menu-btn" style={{width:"100%",marginTop:12}} onClick={()=>unequip("weapon")}>Снять оружие</button>}
+            {(currentAccount.equipment||{}).armor&&<button className="menu-btn" style={{width:"100%",marginTop:8}} onClick={()=>unequip("armor")}>Снять броню</button>}
+            {(currentAccount.equipment||{}).shield&&<button className="menu-btn" style={{width:"100%",marginTop:8}} onClick={()=>unequip("shield")}>Снять щит</button>}
+          </div>
+        </div>
+      )}
+      {showTops&&(
+        <div className="modal-overlay" onClick={()=>setShowTops(false)}>
+          <div className="modal-content wide" onClick={e=>e.stopPropagation()}>
+            <h3>🏆 Топы</h3>
+            <TopsScreen allAccounts={allAccounts} onBack={()=>setShowTops(false)}/>
+          </div>
+        </div>
+      )}
+      <Notification notification={notification}/>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+
+</script>
+</body>
+</html>
